@@ -1,0 +1,8 @@
+{
+  "name": "Studio Buletin Dakwah",
+  "description": "Aplikasi penyusun, penyunting, penata letak, dan pencetak buletin dakwah dengan asisten AI Gemini dan penyisipan gambar/latar belakang.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
