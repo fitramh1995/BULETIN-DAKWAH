@@ -8,11 +8,17 @@ export type BulletinTheme = 'emerald' | 'navy' | 'amber-gold' | 'monochrome';
 
 export type BulletinTypography = 'serif' | 'sans';
 
-export type AudienceOption = 'Jamaah Umum' | 'Remaja & Pemuda' | 'Keluarga';
+export type TypographyFontFamily = 'editorial-serif' | 'classic-serif' | 'clean-sans';
 
-export type ToneOption = 'Sejuk & Menyentuh' | 'Tegas & Menggugah' | 'Ringan & Praktis';
+export type TypographySize = 'sm' | 'md' | 'lg' | 'xl';
 
-export type ArticleLengthOption = 'ringkas' | 'sedang' | 'panjang' | 'mendalam';
+export interface SectionTypographyConfig {
+  fontFamily: TypographyFontFamily;
+  fontSize: TypographySize;
+  color: string; // '' = ikuti tema / bawaan, atau kode hex '#RRGGBB'
+}
+
+export type BookletPageTarget = 4 | 6 | 8;
 
 export type ImageFitMode = 'cover' | 'contain' | 'tile';
 
@@ -39,6 +45,10 @@ export interface BulletinData {
   columns: BulletinColumns;
   theme: BulletinTheme;
   typography: BulletinTypography;
+  titleStyle: SectionTypographyConfig;
+  subtitleStyle: SectionTypographyConfig;
+  bodyStyle: SectionTypographyConfig;
+  bookletTargetPages: BookletPageTarget | null;
 
   // Latar Belakang (Background) & Gambar
   bgEnabled: boolean;

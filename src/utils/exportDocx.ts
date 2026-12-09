@@ -12,6 +12,7 @@ import {
 import { THEME_PALETTES } from '../data/presets';
 import { BulletinData, PaperSize } from '../types/bulletin';
 import { parseArticleBlocks } from './articleParser';
+import { resolveBulletinTypography } from './typography';
 
 const MM_TO_TWIP = 56.692913;
 
@@ -43,13 +44,26 @@ function buildSafeDocxFilename(data: BulletinData): string {
 
 export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
   const palette = THEME_PALETTES[data.theme];
+  const resolvedTypo = resolveBulletinTypography(data);
   const primaryColor = stripHash(palette.primaryText);
+  const titleColorHex = stripHash(resolvedTypo.title.color);
+  const subtitleIntroColorHex = stripHash(resolvedTypo.subtitle.introColor);
+  const subtitleHeadingColorHex = stripHash(resolvedTypo.subtitle.headingColor);
+  const bodyColorHex = stripHash(resolvedTypo.body.color);
   const borderColor = stripHash(palette.headerBorder);
   const accentBg = stripHash(palette.accentBg);
   const wisdomBg = stripHash(palette.wisdomBg);
   const subtleColor = stripHash(palette.subtleText);
 
-  const fontFamily = data.typography === 'serif' ? 'Georgia' : 'Calibri';
+  const mastheadFont = resolvedTypo.title.docxFont;
+  const titleFont = resolvedTypo.title.docxFont;
+  const subtitleFont = resolvedTypo.subtitle.docxFont;
+  const bodyFont = resolvedTypo.body.docxFont;
+  const titleSizeHalfPt = Math.round(resolvedTypo.title.sizePt(false) * 2);
+  const subtitleIntroSizeHalfPt = Math.round(resolvedTypo.subtitle.introSizePt(false) * 2);
+  const subtitleHeadingSizeHalfPt = Math.round(resolvedTypo.subtitle.headingSizePt(false, false) * 2);
+  const bodySizeHalfPt = Math.round(resolvedTypo.body.sizePt(false, false) * 2);
+  const wisdomSizeHalfPt = Math.round(resolvedTypo.body.wisdomSizePt(false) * 2);
   const blocks = parseArticleBlocks(data.articleBody);
 
   const dims = PAPER_MM[data.paperSize];
@@ -67,7 +81,7 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
         children: [
           new TextRun({
             text: data.organizationName.trim().toUpperCase(),
-            font: fontFamily,
+            font: mastheadFont,
             size: 18,
             bold: true,
             color: subtleColor,
@@ -89,7 +103,7 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
       children: [
         new TextRun({
           text: data.bulletinName.trim() || 'Buletin Dakwah',
-          font: fontFamily,
+          font: mastheadFont,
           size: 40,
           bold: true,
           color: primaryColor,
@@ -113,7 +127,7 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
         children: [
           new TextRun({
             text: dateParts.join(' · '),
-            font: fontFamily,
+            font: bodyFont,
             size: 19,
             color: '475569',
           }),
@@ -130,7 +144,7 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
         children: [
           new TextRun({
             text: data.contactInfo.trim(),
-            font: fontFamily,
+            font: bodyFont,
             size: 17,
             color: '64748B',
           }),
@@ -147,10 +161,10 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
       children: [
         new TextRun({
           text: data.articleTitle.trim() || 'Judul Artikel Utama Buletin',
-          font: fontFamily,
-          size: 32,
+          font: titleFont,
+          size: titleSizeHalfPt,
           bold: true,
-          color: primaryColor,
+          color: titleColorHex,
         }),
       ],
     })
@@ -164,10 +178,10 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
         children: [
           new TextRun({
             text: data.articleSubtitle.trim(),
-            font: fontFamily,
-            size: 22,
+            font: subtitleFont,
+            size: subtitleIntroSizeHalfPt,
             italics: true,
-            color: '334155',
+            color: subtitleIntroColorHex,
           }),
         ],
       })
@@ -185,7 +199,7 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
         children: [
           new TextRun({
             text: `Oleh: ${data.authorName.trim()}`,
-            font: fontFamily,
+            font: bodyFont,
             size: 19,
             bold: true,
             color: '475569',
@@ -206,10 +220,10 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
           children: [
             new TextRun({
               text: block.text,
-              font: fontFamily,
-              size: 25,
+              font: subtitleFont,
+              size: subtitleHeadingSizeHalfPt,
               bold: true,
-              color: primaryColor,
+              color: subtitleHeadingColorHex,
             }),
           ],
         })
@@ -222,9 +236,9 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
           children: [
             new TextRun({
               text: block.text,
-              font: fontFamily,
-              size: 21,
-              color: '1E293B',
+              font: bodyFont,
+              size: bodySizeHalfPt,
+              color: bodyColorHex,
             }),
           ],
         })
@@ -270,10 +284,10 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
           children: [
             new TextRun({
               text: `"${data.quoteTranslation.trim()}"`,
-              font: fontFamily,
-              size: 20,
+              font: bodyFont,
+              size: wisdomSizeHalfPt,
               italics: true,
-              color: '334155',
+              color: bodyColorHex,
             }),
           ],
         })
@@ -292,7 +306,7 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
           children: [
             new TextRun({
               text: `— ${data.quoteSource.trim()}`,
-              font: fontFamily,
+              font: bodyFont,
               size: 19,
               bold: true,
               color: subtleColor,
@@ -318,10 +332,10 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
           children: [
             new TextRun({
               text: data.wisdomTitle.trim(),
-              font: fontFamily,
-              size: 22,
+              font: subtitleFont,
+              size: Math.max(18, subtitleHeadingSizeHalfPt - 2),
               bold: true,
-              color: primaryColor,
+              color: subtitleHeadingColorHex,
             }),
           ],
         })
@@ -340,9 +354,9 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
           children: [
             new TextRun({
               text: data.wisdomContent.trim(),
-              font: fontFamily,
-              size: 20,
-              color: '334155',
+              font: bodyFont,
+              size: wisdomSizeHalfPt,
+              color: bodyColorHex,
             }),
           ],
         })
@@ -361,7 +375,7 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
         children: [
           new TextRun({
             text: data.footerInfo.trim(),
-            font: fontFamily,
+            font: bodyFont,
             size: 18,
             color: '475569',
           }),

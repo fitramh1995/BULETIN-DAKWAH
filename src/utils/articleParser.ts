@@ -1,4 +1,10 @@
-import { BulletinColumns, PaperOrientation, PaperSize } from '../types/bulletin';
+import {
+  BookletPageTarget,
+  BulletinColumns,
+  PaperOrientation,
+  PaperSize,
+  TypographySize,
+} from '../types/bulletin';
 
 export interface ArticleBlock {
   type: 'heading' | 'paragraph';
@@ -97,11 +103,12 @@ export interface PaginateOptions {
   hasDalil: boolean;
   hasWisdom: boolean;
   imageCount: number;
+  bodyFontSize?: TypographySize;
+  bookletTargetPages?: BookletPageTarget | null;
 }
 
 /**
- * Membagi blok artikel menjadi halaman-halaman cetak secara aman dan proporsional
- * sehingga naskah panjang (ribuan kata / banyak halaman) tidak terpotong di pratinjau maupun saat cetak.
+ * Membagi blok artikel menjadi halaman-halaman cetak secara aman dan proporsional.
  */
 export function paginateBulletinBlocks(
   blocks: ArticleBlock[],
@@ -118,10 +125,21 @@ export function paginateBulletinBlocks(
   const printableWidth = Math.max(80, widthMm - options.marginMm * 2);
   const printableHeight = Math.max(90, heightMm - options.marginMm * 2);
 
-  // Estimasi kapasitas karakter per halaman berdasarkan luas area cetak
+  // Estimasi kapasitas karakter per halaman berdasarkan luas area cetak dan ukuran huruf isi
   const areaFactor = (printableWidth * printableHeight) / (184 * 271); // relatif terhadap A4 standar
   const columnBonus = options.columns === 3 ? 1.08 : options.columns === 2 ? 1.0 : 0.94;
-  const fullPageCharCapacity = Math.max(950, Math.round(3500 * areaFactor * columnBonus));
+  const fontScale =
+    options.bodyFontSize === 'sm'
+      ? 1.12
+      : options.bodyFontSize === 'lg'
+        ? 0.88
+        : options.bodyFontSize === 'xl'
+          ? 0.78
+          : 1.0;
+  const fullPageCharCapacity = Math.max(
+    820,
+    Math.round(3500 * areaFactor * columnBonus * fontScale)
+  );
 
   // Halaman 1 memiliki Kop Buletin + Judul + Penulis (+ opsional Gambar / Dalil)
   const mastheadOverheadRatio = options.paperSize === 'a5' ? 0.36 : 0.27;
@@ -129,38 +147,48 @@ export function paginateBulletinBlocks(
   const dalilOverheadRatio = options.hasDalil ? (options.paperSize === 'a5' ? 0.2 : 0.14) : 0;
 
   // Hitung perkiraan total teks untuk mengetahui apakah ini edisi 1 halaman atau multi-halaman
-  const totalChars = blocks.reduce((sum, b) => sum + b.text.length + (b.type === 'heading' ? 60 : 40), 0);
+  const totalChars = blocks.reduce(
+    (sum, b) => sum + b.text.length + (b.type === 'heading' ? 60 : 40),
+    0
+  );
   const singlePageBudget = Math.max(
-    450,
+    360,
     Math.round(
       fullPageCharCapacity *
         Math.max(
-          0.25,
-          1 - mastheadOverheadRatio - imageOverheadRatio - dalilOverheadRatio - (options.hasWisdom ? 0.12 : 0) - 0.1
+          0.2,
+          1 -
+            mastheadOverheadRatio -
+            imageOverheadRatio -
+            dalilOverheadRatio -
+            (options.hasWisdom ? 0.12 : 0) -
+            0.1
         )
     )
   );
 
-  // Jika seluruh naskah muat di 1 halaman (kecuali A5 booklet minimal 2 halaman bila cukup panjang)
+  // Jika seluruh naskah muat di 1 halaman (kecuali A5 booklet multi-halaman)
   if (totalChars <= singlePageBudget && options.paperSize !== 'a5') {
     return [blocks];
   }
 
-  const page1CharCapacity = Math.max(
-    420,
-    Math.round(
-      fullPageCharCapacity *
-        Math.max(0.24, 1 - mastheadOverheadRatio - imageOverheadRatio - dalilOverheadRatio)
-    )
-  );
-  const subsequentPageCharCapacity = Math.max(
-    800,
-    Math.round(fullPageCharCapacity * 0.86)
-  );
+  const getCapacityForPage = (pageNumber: number): number => {
+    if (pageNumber === 1) {
+      const p1Ratio = Math.max(
+        0.18,
+        1 - mastheadOverheadRatio - imageOverheadRatio - dalilOverheadRatio
+      );
+      return Math.max(300, Math.round(fullPageCharCapacity * p1Ratio));
+    }
+
+    const baseSubsequent = 0.87;
+    return Math.max(420, Math.round(fullPageCharCapacity * baseSubsequent));
+  };
+
+  const maxSingleParaChars = Math.max(420, Math.round(getCapacityForPage(2) * 0.72));
 
   // Pecah paragraf yang sangat panjang agar tidak meluap dari satu halaman
   const normalizedBlocks: ArticleBlock[] = [];
-  const maxSingleParaChars = Math.max(500, Math.round(subsequentPageCharCapacity * 0.72));
   for (const block of blocks) {
     if (block.type === 'paragraph' && block.text.length > maxSingleParaChars) {
       const parts = splitLongParagraph(block.text, maxSingleParaChars);
@@ -170,47 +198,85 @@ export function paginateBulletinBlocks(
     }
   }
 
-  const pages: ArticleBlock[][] = [];
-  let currentPage: ArticleBlock[] = [];
-  let currentUsedChars = 0;
-  let pageCapacity = page1CharCapacity;
+  const paginateWithFactor = (capacityMultiplier: number): ArticleBlock[][] => {
+    const pages: ArticleBlock[][] = [];
+    let currentPage: ArticleBlock[] = [];
+    let currentUsedChars = 0;
+    let currentPageNumber = 1;
+    let pageCapacity = Math.round(getCapacityForPage(1) * capacityMultiplier);
 
-  const pushCurrentPage = () => {
-    pages.push(currentPage);
-    currentPage = [];
-    currentUsedChars = 0;
-    pageCapacity = subsequentPageCharCapacity;
-  };
+    const pushCurrentPage = () => {
+      pages.push(currentPage);
+      currentPage = [];
+      currentUsedChars = 0;
+      currentPageNumber += 1;
+      pageCapacity = Math.round(getCapacityForPage(currentPageNumber) * capacityMultiplier);
+    };
 
-  for (let i = 0; i < normalizedBlocks.length; i++) {
-    const block = normalizedBlocks[i];
-    const blockCost = block.text.length + (block.type === 'heading' ? 85 : 55);
+    for (let i = 0; i < normalizedBlocks.length; i++) {
+      const block = normalizedBlocks[i];
+      const blockCost = block.text.length + (block.type === 'heading' ? 85 : 55);
 
-    // Jangan biarkan sub-judul tertinggal sendirian di dasar halaman
-    if (block.type === 'heading' && currentPage.length > 0) {
-      const nextBlock = normalizedBlocks[i + 1];
-      const previewNextCost = nextBlock ? Math.min(220, nextBlock.text.length) : 0;
-      if (currentUsedChars + blockCost + previewNextCost > pageCapacity) {
+      // Jangan biarkan sub-judul tertinggal sendirian di dasar halaman
+      if (block.type === 'heading' && currentPage.length > 0) {
+        const nextBlock = normalizedBlocks[i + 1];
+        const previewNextCost = nextBlock ? Math.min(200, nextBlock.text.length) : 0;
+        if (currentUsedChars + blockCost + previewNextCost > pageCapacity && pages.length < 120) {
+          pushCurrentPage();
+        }
+      } else if (
+        currentPage.length > 0 &&
+        currentUsedChars + blockCost > pageCapacity &&
+        pages.length < 120
+      ) {
         pushCurrentPage();
       }
-    } else if (
-      currentPage.length > 0 &&
-      currentUsedChars + blockCost > pageCapacity &&
-      pages.length < 120
-    ) {
-      pushCurrentPage();
+
+      currentPage.push(block);
+      currentUsedChars += blockCost;
     }
 
-    currentPage.push(block);
-    currentUsedChars += blockCost;
+    if (currentPage.length > 0) {
+      pages.push(currentPage);
+    }
+
+    return pages;
+  };
+
+  let pages = paginateWithFactor(1);
+
+  // Pada Booklet A5 dengan target 4, 6, atau 8 halaman, sesuaikan distribusi bila halaman masih kurang dari target tanpa melebihi kapasitas
+  if (
+    options.paperSize === 'a5' &&
+    options.bookletTargetPages &&
+    pages.length < options.bookletTargetPages &&
+    normalizedBlocks.length >= options.bookletTargetPages
+  ) {
+    for (const factor of [0.88, 0.78, 0.68, 0.6]) {
+      const candidate = paginateWithFactor(factor);
+      if (candidate.length >= options.bookletTargetPages) {
+        pages = candidate.slice(0, options.bookletTargetPages - 1);
+        const remainingBlocks = candidate.slice(options.bookletTargetPages - 1).flat();
+        // Pastikan sisa blok tetap muat aman di halaman terakhir jika tidak terlalu padat
+        const lastPageCost = remainingBlocks.reduce((s, b) => s + b.text.length + 55, 0);
+        if (lastPageCost <= getCapacityForPage(options.bookletTargetPages)) {
+          pages.push(remainingBlocks);
+        } else {
+          pages = candidate;
+        }
+        break;
+      }
+      pages = candidate;
+    }
   }
 
-  if (currentPage.length > 0) {
-    pages.push(currentPage);
-  }
-
-  // Pada mode A5 Booklet minimal 2 halaman bila naskah memiliki > 1 blok
-  if (options.paperSize === 'a5' && pages.length === 1 && normalizedBlocks.length > 1) {
+  // Pada mode A5 Booklet tanpa target spesifik minimal 2 halaman bila naskah memiliki > 1 blok
+  if (
+    options.paperSize === 'a5' &&
+    !options.bookletTargetPages &&
+    pages.length === 1 &&
+    normalizedBlocks.length > 1
+  ) {
     const split = splitBlocksForA5Booklet(normalizedBlocks);
     return [split.page1Blocks, split.page2Blocks];
   }

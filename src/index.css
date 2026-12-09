@@ -30,12 +30,12 @@
 /* Drop cap untuk paragraf pembuka buletin cetak */
 .bulletin-dropcap::first-letter {
   float: left;
-  font-size: 2.95rem;
+  font-size: 2.95em;
   line-height: 0.82;
   font-weight: 700;
-  padding-top: 0.2rem;
-  padding-right: 0.5rem;
-  padding-bottom: 0.1rem;
+  padding-top: 0.14em;
+  padding-right: 0.16em;
+  padding-bottom: 0.05em;
 }
 
 .exporting-pdf .bulletin-margin-guide {

@@ -1,4 +1,27 @@
-import { BulletinData, BulletinTheme, ThemePalette } from '../types/bulletin';
+import {
+  BulletinData,
+  BulletinTheme,
+  SectionTypographyConfig,
+  ThemePalette,
+} from '../types/bulletin';
+
+export const DEFAULT_TITLE_STYLE: SectionTypographyConfig = {
+  fontFamily: 'editorial-serif',
+  fontSize: 'md',
+  color: '',
+};
+
+export const DEFAULT_SUBTITLE_STYLE: SectionTypographyConfig = {
+  fontFamily: 'classic-serif',
+  fontSize: 'md',
+  color: '',
+};
+
+export const DEFAULT_BODY_STYLE: SectionTypographyConfig = {
+  fontFamily: 'classic-serif',
+  fontSize: 'md',
+  color: '',
+};
 
 export const THEME_PALETTES: Record<BulletinTheme, ThemePalette> = {
   emerald: {
@@ -80,6 +103,10 @@ export const SAMPLE_BULLETIN: BulletinData = {
   columns: 2,
   theme: 'emerald',
   typography: 'serif',
+  titleStyle: { ...DEFAULT_TITLE_STYLE },
+  subtitleStyle: { ...DEFAULT_SUBTITLE_STYLE },
+  bodyStyle: { ...DEFAULT_BODY_STYLE },
+  bookletTargetPages: null,
 
   bgEnabled: true,
   bgType: 'color',
@@ -134,6 +161,10 @@ export const EMPTY_BULLETIN: BulletinData = {
   columns: 2,
   theme: 'emerald',
   typography: 'serif',
+  titleStyle: { ...DEFAULT_TITLE_STYLE },
+  subtitleStyle: { ...DEFAULT_SUBTITLE_STYLE },
+  bodyStyle: { ...DEFAULT_BODY_STYLE },
+  bookletTargetPages: null,
 
   bgEnabled: false,
   bgType: 'color',

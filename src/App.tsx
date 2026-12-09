@@ -14,8 +14,32 @@ function loadInitialBulletin(): BulletinData {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
-      const parsed = JSON.parse(saved) as Partial<BulletinData>;
-      return { ...SAMPLE_BULLETIN, ...parsed };
+      const parsed = JSON.parse(saved) as Partial<BulletinData> & Record<string, unknown>;
+      const legacySans = parsed.typography === 'sans';
+      const sanitized: Record<string, unknown> = { ...parsed };
+      delete sanitized.adSlots;
+      delete sanitized.adOverflowBehavior;
+      delete sanitized.adFallbackSlot;
+
+      return {
+        ...SAMPLE_BULLETIN,
+        ...(sanitized as Partial<BulletinData>),
+        titleStyle: {
+          ...SAMPLE_BULLETIN.titleStyle,
+          ...(legacySans ? { fontFamily: 'clean-sans' } : {}),
+          ...(parsed.titleStyle ?? {}),
+        },
+        subtitleStyle: {
+          ...SAMPLE_BULLETIN.subtitleStyle,
+          ...(legacySans ? { fontFamily: 'clean-sans' } : {}),
+          ...(parsed.subtitleStyle ?? {}),
+        },
+        bodyStyle: {
+          ...SAMPLE_BULLETIN.bodyStyle,
+          ...(legacySans ? { fontFamily: 'clean-sans' } : {}),
+          ...(parsed.bodyStyle ?? {}),
+        },
+      };
     }
   } catch {
     // Abaikan jika penyimpanan lokal belum tersedia atau rusak
@@ -34,7 +58,6 @@ export default function App() {
   const [bulletinData, setBulletinData] = useState<BulletinData>(() => loadInitialBulletin());
   const [activeTab, setActiveTab] = useState<EditorTabId>('content');
   const [mobilePane, setMobilePane] = useState<'editor' | 'preview'>('editor');
-  const [isOverflowing, setIsOverflowing] = useState(false);
   const [lastSavedText, setLastSavedText] = useState<string>('Tersimpan otomatis');
   const [justSaved, setJustSaved] = useState(false);
   const [isExportingWord, setIsExportingWord] = useState(false);
@@ -127,61 +150,6 @@ export default function App() {
     }
   }, [bulletinData]);
 
-  const handleApplyDraft = useCallback(
-    (draft: {
-      title: string;
-      subtitle: string;
-      articleBody: string;
-      arabicQuote: string;
-      quoteTranslation: string;
-      quoteSource: string;
-      wisdomTitle: string;
-      wisdomContent: string;
-    }) => {
-      setBulletinData((prev) => ({
-        ...prev,
-        articleTitle: draft.title || prev.articleTitle,
-        articleSubtitle: draft.subtitle || prev.articleSubtitle,
-        articleBody: draft.articleBody || prev.articleBody,
-        arabicQuote: draft.arabicQuote || prev.arabicQuote,
-        quoteTranslation: draft.quoteTranslation || prev.quoteTranslation,
-        quoteSource: draft.quoteSource || prev.quoteSource,
-        showWisdomBox: true,
-        wisdomTitle: draft.wisdomTitle || prev.wisdomTitle,
-        wisdomContent: draft.wisdomContent || prev.wisdomContent,
-      }));
-    },
-    []
-  );
-
-  const handleAppendContinuation = useCallback((continuationBody: string) => {
-    const trimmed = continuationBody.trim();
-    if (!trimmed) return;
-    setBulletinData((prev) => ({
-      ...prev,
-      articleBody: prev.articleBody.trim()
-        ? `${prev.articleBody.trim()}\n\n${trimmed}`
-        : trimmed,
-    }));
-  }, []);
-
-  const handleApplyCondensed = useCallback(
-    (result: { title: string; subtitle: string; articleBody: string }) => {
-      setBulletinData((prev) => ({
-        ...prev,
-        articleTitle: result.title || prev.articleTitle,
-        articleSubtitle: result.subtitle || prev.articleSubtitle,
-        articleBody: result.articleBody || prev.articleBody,
-      }));
-    },
-    []
-  );
-
-  const handleOpenAssistant = useCallback(() => {
-    setActiveTab('assistant');
-    setMobilePane('editor');
-  }, []);
-
   return (
     <div className="min-h-screen bg-[#F4F5F7] text-slate-900 flex flex-col">
       <TopToolbar
@@ -221,7 +189,7 @@ export default function App() {
                 : 'text-slate-600'
             }`}
           >
-            Editor &amp; AI
+            Editor Buletin
           </button>
           <button
             type="button"
@@ -249,11 +217,7 @@ export default function App() {
             onTabChange={setActiveTab}
             data={bulletinData}
             wordCount={wordCount}
-            isOverflowing={isOverflowing}
             onChange={handleFieldChange}
-            onApplyDraft={handleApplyDraft}
-            onAppendContinuation={handleAppendContinuation}
-            onApplyCondensed={handleApplyCondensed}
           />
         </div>
 
@@ -262,11 +226,7 @@ export default function App() {
             mobilePane === 'preview' ? 'block' : 'hidden'
           } lg:contents`}
         >
-          <BulletinPreview
-            data={bulletinData}
-            onOverflowChange={setIsOverflowing}
-            onOpenAssistant={handleOpenAssistant}
-          />
+          <BulletinPreview data={bulletinData} />
         </div>
       </main>
     </div>

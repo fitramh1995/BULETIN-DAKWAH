@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ZoomIn, ZoomOut } from 'lucide-react';
 import { THEME_PALETTES } from '../data/presets';
 import { BulletinColumns, BulletinData, PaperSize, ThemePalette } from '../types/bulletin';
 import {
@@ -7,11 +7,10 @@ import {
   paginateBulletinBlocks,
   parseArticleBlocks,
 } from '../utils/articleParser';
+import { resolveBulletinTypography } from '../utils/typography';
 
 interface BulletinPreviewProps {
   data: BulletinData;
-  onOverflowChange: (overflow: boolean) => void;
-  onOpenAssistant: () => void;
 }
 
 // Konversi milimeter ke piksel standar CSS 96 DPI (1mm = 3.7795275591px)
@@ -32,11 +31,7 @@ function getColumnsClass(columns: BulletinColumns, isCompact: boolean): string {
   return isCompact ? 'columns-2 gap-4' : 'columns-2 gap-6';
 }
 
-export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
-  data,
-  onOverflowChange,
-  onOpenAssistant,
-}) => {
+export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
   const palette = THEME_PALETTES[data.theme];
   const containerRef = useRef<HTMLDivElement | null>(null);
   const page1ContentRef = useRef<HTMLDivElement | null>(null);
@@ -58,6 +53,8 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
     data.showWisdomBox && (data.wisdomTitle.trim() || data.wisdomContent.trim())
   );
 
+  const resolvedTypo = useMemo(() => resolveBulletinTypography(data), [data]);
+
   const pages = useMemo(
     () =>
       paginateBulletinBlocks(blocks, {
@@ -68,6 +65,8 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
         hasDalil,
         hasWisdom,
         imageCount: data.images?.length ?? 0,
+        bodyFontSize: resolvedTypo.body.config.fontSize,
+        bookletTargetPages: data.bookletTargetPages,
       }),
     [
       blocks,
@@ -77,7 +76,9 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
       data.columns,
       hasDalil,
       hasWisdom,
-      data.images?.length,
+      data.images,
+      resolvedTypo.body.config.fontSize,
+      data.bookletTargetPages,
     ]
   );
 
@@ -117,7 +118,6 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
     const measure = () => {
       if (isMultiPage) {
         setDensityStatus({ isOverflowing: false, fillPercentage: 100 });
-        onOverflowChange(false);
         return;
       }
 
@@ -131,16 +131,16 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
         isOverflowing: p1Overflow,
         fillPercentage: Math.min(p1Ratio, 150),
       });
-      onOverflowChange(p1Overflow);
     };
 
     measure();
     const timer = window.setTimeout(measure, 120);
     return () => window.clearTimeout(timer);
-  }, [data, blocks, zoom, isMultiPage, onOverflowChange]);
+  }, [data, blocks, zoom, isMultiPage]);
 
-  const bodyFontClass = data.typography === 'serif' ? 'font-print-serif' : 'font-print-sans';
-  const headingFontClass = data.typography === 'serif' ? 'font-print-display' : 'font-print-sans';
+  const titleFontClass = resolvedTypo.title.cssClass;
+  const subtitleFontClass = resolvedTypo.subtitle.cssClass;
+  const bodyFontClass = resolvedTypo.body.cssClass;
 
   const handleZoomStep = (direction: 'in' | 'out') => {
     setUserAdjustedZoom(true);
@@ -212,7 +212,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
     if (items.length === 0) {
       return (
         <p className="italic text-slate-400">
-          Belum ada isi artikel. Ketik naskah di tab Isi Konten atau gunakan Asisten AI untuk membuat draf.
+          Belum ada isi artikel. Ketik atau tempel naskah di tab Isi Konten untuk melihat pratinjau.
         </p>
       );
     }
@@ -222,17 +222,18 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
 
     return items.map((block, index) => {
       if (block.type === 'heading') {
+        const headingPt = resolvedTypo.subtitle.headingSizePt(compactMode, isThreeCols);
         return (
           <h3
             key={`h-${index}`}
-            className={`${headingFontClass} font-bold break-after-avoid ${
-              compactMode
-                ? 'mt-2.5 mb-1 text-[10pt]'
-                : isThreeCols
-                  ? 'mt-3 mb-1 text-[10.5pt]'
-                  : 'mt-3.5 mb-1.5 text-[11.5pt]'
+            className={`${subtitleFontClass} font-bold break-after-avoid ${
+              compactMode ? 'mt-2.5 mb-1' : 'mt-3.5 mb-1.5'
             }`}
-            style={{ color: palette.primaryText }}
+            style={{
+              color: resolvedTypo.subtitle.headingColor,
+              fontSize: `${headingPt}pt`,
+              lineHeight: 1.28,
+            }}
           >
             {block.text}
           </h3>
@@ -241,17 +242,18 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
 
       const applyDropCap = withDropCap && !firstParagraphRendered;
       firstParagraphRendered = true;
+      const bodyPt = resolvedTypo.body.sizePt(compactMode, isThreeCols);
 
       return (
         <p
           key={`p-${index}`}
           className={`${applyDropCap ? 'bulletin-dropcap' : ''} ${
-            compactMode
-              ? 'mb-2 text-[9.2pt] leading-[1.5]'
-              : isThreeCols
-                ? 'mb-2 text-[9.3pt] leading-[1.52]'
-                : 'mb-2.5 text-[10pt] leading-[1.56]'
+            compactMode ? 'mb-2 leading-[1.5]' : 'mb-2.5 leading-[1.56]'
           } text-justify`}
+          style={{
+            color: resolvedTypo.body.color,
+            fontSize: `${bodyPt}pt`,
+          }}
         >
           {block.text}
         </p>
@@ -263,6 +265,8 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
     if (!hasDalil) {
       return null;
     }
+
+    const dalilTextPt = Math.max(8, resolvedTypo.body.wisdomSizePt(compactMode) + 0.2);
 
     return (
       <div
@@ -287,9 +291,13 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
         )}
         {data.quoteTranslation.trim() && (
           <p
-            className={`${bodyFontClass} italic text-slate-700 ${
-              compactMode ? 'mt-1.5 text-[8.6pt] leading-[1.45]' : 'mt-2 text-[9.4pt] leading-[1.5]'
+            className={`${bodyFontClass} italic ${
+              compactMode ? 'mt-1.5 leading-[1.45]' : 'mt-2 leading-[1.5]'
             }`}
+            style={{
+              color: resolvedTypo.body.color,
+              fontSize: `${dalilTextPt}pt`,
+            }}
           >
             &ldquo;{data.quoteTranslation}&rdquo;
           </p>
@@ -311,6 +319,12 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
       return null;
     }
 
+    const wisdomTitlePt = Math.max(
+      8.8,
+      resolvedTypo.subtitle.headingSizePt(compactMode, false) - 1.2
+    );
+    const wisdomBodyPt = resolvedTypo.body.wisdomSizePt(compactMode);
+
     return (
       <div
         className={`break-inside-avoid rounded-md border ${
@@ -323,19 +337,25 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
       >
         {data.wisdomTitle.trim() && (
           <h4
-            className={`${headingFontClass} font-bold ${
-              compactMode ? 'text-[9pt]' : 'text-[10pt]'
-            }`}
-            style={{ color: palette.primaryText }}
+            className={`${subtitleFontClass} font-bold`}
+            style={{
+              color: resolvedTypo.subtitle.headingColor,
+              fontSize: `${wisdomTitlePt}pt`,
+              lineHeight: 1.3,
+            }}
           >
             {data.wisdomTitle}
           </h4>
         )}
         {data.wisdomContent.trim() && (
           <p
-            className={`${bodyFontClass} mt-1 text-slate-700 ${
-              compactMode ? 'text-[8.4pt] leading-[1.45]' : 'text-[9.1pt] leading-[1.5]'
+            className={`${bodyFontClass} mt-1 ${
+              compactMode ? 'leading-[1.45]' : 'leading-[1.5]'
             }`}
+            style={{
+              color: resolvedTypo.body.color,
+              fontSize: `${wisdomBodyPt}pt`,
+            }}
           >
             {data.wisdomContent}
           </p>
@@ -372,7 +392,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
         style={{ borderColor: palette.headerBorder }}
       >
         <h1
-          className={`${headingFontClass} font-bold tracking-tight ${
+          className={`${titleFontClass} font-bold tracking-tight ${
             compactMode ? 'text-[17pt] leading-tight' : 'text-[22pt] leading-tight'
           }`}
           style={{ color: palette.primaryText }}
@@ -389,18 +409,23 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
   const renderArticleHeadline = (compactMode: boolean) => (
     <div className={compactMode ? 'mb-2' : 'mb-3'}>
       <h2
-        className={`${headingFontClass} font-bold text-balance ${
-          compactMode ? 'text-[13.5pt] leading-[1.2]' : 'text-[17.5pt] leading-[1.18]'
-        }`}
-        style={{ color: palette.primaryText }}
+        className={`${titleFontClass} font-bold text-balance leading-[1.18]`}
+        style={{
+          color: resolvedTypo.title.color,
+          fontSize: `${resolvedTypo.title.sizePt(compactMode)}pt`,
+        }}
       >
         {data.articleTitle || 'Judul Artikel Utama Buletin'}
       </h2>
       {data.articleSubtitle && (
         <p
-          className={`${bodyFontClass} mt-1 italic text-slate-600 ${
-            compactMode ? 'text-[8.8pt] leading-[1.4]' : 'text-[9.8pt] leading-[1.45]'
+          className={`${subtitleFontClass} mt-1 italic ${
+            compactMode ? 'leading-[1.4]' : 'leading-[1.45]'
           }`}
+          style={{
+            color: resolvedTypo.subtitle.introColor,
+            fontSize: `${resolvedTypo.subtitle.introSizePt(compactMode)}pt`,
+          }}
         >
           {data.articleSubtitle}
         </p>
@@ -418,7 +443,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
   );
 
   const renderFooter = (paletteObj: ThemePalette, pageLabel?: string) => (
-    <footer className="mt-auto pt-2 border-t-2" style={{ borderColor: paletteObj.headerBorder }}>
+    <footer className="pt-2 border-t-2" style={{ borderColor: paletteObj.headerBorder }}>
       <div
         className="rounded px-3 py-1.5 text-[7.9pt] leading-[1.42] text-slate-700"
         style={{ backgroundColor: paletteObj.footerBg }}
@@ -520,7 +545,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
       {/* Pengaturan Dinamis Ukuran & Orientasi Kertas @page Saat Cetak serta Warna Drop Cap */}
       <style>{`
         .bulletin-dropcap::first-letter {
-          color: ${palette.dropCapColor};
+          color: ${resolvedTypo.title.color || palette.dropCapColor};
         }
         @media print {
           @page {
@@ -545,7 +570,12 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
             <span aria-hidden="true">·</span>
             <span>{data.columns} Kolom</span>
             <span aria-hidden="true">·</span>
-            <span className="font-medium text-slate-800">{totalPages} Halaman</span>
+            <span className="font-medium text-slate-800">
+              {totalPages} Halaman
+              {data.paperSize === 'a5' && data.bookletTargetPages
+                ? ` (Target ${data.bookletTargetPages})`
+                : ''}
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -612,18 +642,10 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
                 <span>
-                  <strong className="font-semibold">Teks padat di batas halaman</strong>. Gunakan
-                  Asisten AI untuk memadatkan bila ingin muat sangat lega dalam 1 lembar.
+                  <strong className="font-semibold">Teks padat di batas halaman</strong>. Ringkas
+                  beberapa kalimat atau sesuaikan ukuran huruf dan margin agar muat lega dalam 1 lembar.
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={onOpenAssistant}
-                className="inline-flex items-center gap-1 rounded-md bg-amber-800 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-amber-900 whitespace-nowrap cursor-pointer"
-              >
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                <span>Padatkan di Asisten AI</span>
-              </button>
             </div>
           ) : (
             <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
@@ -693,19 +715,21 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
                 {!isMultiPage && renderDalilBox(isCompactPaper)}
                 {isLastPage && renderWisdomBox(isCompactPaper)}
 
-                {isLastPage ? (
-                  renderFooter(
-                    palette,
-                    isMultiPage ? `Halaman ${pageNumber} / ${totalPages}` : undefined
-                  )
-                ) : (
-                  <div className="mt-auto pt-2 border-t border-slate-200 flex items-center justify-between text-[7.5pt] italic text-slate-500">
-                    <span>Bersambung ke halaman berikutnya</span>
-                    <span className="not-italic font-medium tabular-nums">
-                      Halaman {pageNumber} / {totalPages}
-                    </span>
-                  </div>
-                )}
+                <div className="mt-auto pt-2 shrink-0">
+                  {isLastPage ? (
+                    renderFooter(
+                      palette,
+                      isMultiPage ? `Halaman ${pageNumber} / ${totalPages}` : undefined
+                    )
+                  ) : (
+                    <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[7.5pt] italic text-slate-500">
+                      <span>Bersambung ke halaman berikutnya</span>
+                      <span className="not-italic font-medium tabular-nums">
+                        Halaman {pageNumber} / {totalPages}
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })}
