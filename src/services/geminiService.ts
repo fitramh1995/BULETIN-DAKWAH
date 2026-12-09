@@ -1,7 +1,8 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { GenerateContentParameters, GoogleGenAI, Type } from '@google/genai';
 import { AudienceOption, PaperSize, ToneOption } from '../types/bulletin';
 
-const MODEL_NAME = 'gemini-2.5-flash';
+// Urutan model Gemini Flash terbaru yang kompatibel dengan @google/genai beserta cadangan otomatis
+const MODEL_FALLBACK_CHAIN = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] as const;
 
 export interface GeneratedDraft {
   title: string;
@@ -46,16 +47,22 @@ function createGeminiClient(): GoogleGenAI {
   return new GoogleGenAI({ apiKey });
 }
 
-function mapGeminiError(error: unknown): Error {
+function isAuthError(error: unknown): boolean {
   const rawMessage = error instanceof Error ? error.message : String(error);
   const lower = rawMessage.toLowerCase();
-
-  if (
+  return (
     lower.includes('api_key_invalid') ||
     lower.includes('permission_denied') ||
     lower.includes('403') ||
     lower.includes('401')
-  ) {
+  );
+}
+
+function mapGeminiError(error: unknown, attemptedModels: string[]): Error {
+  const rawMessage = error instanceof Error ? error.message : String(error);
+  const lower = rawMessage.toLowerCase();
+
+  if (isAuthError(error)) {
     return new Error(
       'Kunci API Gemini tidak valid atau belum aktif. Periksa nilai VITE_GEMINI_API_KEY Anda.'
     );
@@ -63,12 +70,14 @@ function mapGeminiError(error: unknown): Error {
 
   if (lower.includes('resource_exhausted') || lower.includes('429')) {
     return new Error(
-      'Kuota permintaan Gemini API sedang penuh. Silakan tunggu beberapa saat sebelum mencoba lagi.'
+      'Kuota permintaan Gemini API sedang penuh di seluruh model yang dicoba. Silakan tunggu beberapa saat sebelum mencoba lagi.'
     );
   }
 
   if (lower.includes('not_found') || lower.includes('404')) {
-    return new Error(`Model ${MODEL_NAME} tidak ditemukan atau sedang tidak tersedia.`);
+    return new Error(
+      `Model yang dicoba (${attemptedModels.join(', ')}) tidak ditemukan atau sedang tidak tersedia untuk kunci API ini.`
+    );
   }
 
   if (lower.includes('kunci api gemini belum dikonfigurasi')) {
@@ -78,6 +87,40 @@ function mapGeminiError(error: unknown): Error {
   return new Error(
     'Terjadi kendala saat menghubungi layanan Gemini API. Periksa koneksi internet dan kunci API Anda.'
   );
+}
+
+async function generateWithModelFallback(
+  ai: GoogleGenAI,
+  request: Omit<GenerateContentParameters, 'model'>
+): Promise<string> {
+  const attemptedModels: string[] = [];
+  let lastError: unknown = null;
+
+  for (const modelName of MODEL_FALLBACK_CHAIN) {
+    attemptedModels.push(modelName);
+    try {
+      const response = await ai.models.generateContent({
+        model: modelName,
+        ...request,
+      });
+
+      const text = (response.text ?? '').trim();
+      if (!text) {
+        throw new Error(`Respons kosong dari model ${modelName}.`);
+      }
+
+      return text;
+    } catch (error) {
+      lastError = error;
+      // Jika kesalahan kunci API/otorisasi, langsung hentikan tanpa mencoba model cadangan
+      if (isAuthError(error)) {
+        break;
+      }
+      console.warn(`Model ${modelName} gagal diakses, beralih ke model cadangan berikutnya.`, error);
+    }
+  }
+
+  throw mapGeminiError(lastError, attemptedModels);
 }
 
 export async function generateBulletinDraft(params: {
@@ -103,70 +146,64 @@ Panduan penyusunan:
 7. "wisdomTitle": Judul singkat untuk kotak rubrik Pojok Hikmah (misalnya "Pojok Hikmah: Tiga Langkah Praktis").
 8. "wisdomContent": Poin hikmah penutup yang singkat, hangat, dan mudah diamalkan pembaca (2-3 kalimat, sekitar 35-55 kata).`;
 
-  try {
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
-      contents: prompt,
-      config: {
-        systemInstruction:
-          'Anda adalah redaktur ahli buletin dakwah Islami berbahasa Indonesia dengan pemahaman mendalam terhadap kaidah penulisan media cetak masjid, adab dakwah Ahlus Sunnah, serta kerapian tata letak satu halaman cetak. Tulis seluruh teks dalam bahasa Indonesia yang baku, mengalir, dan menyentuh hati tanpa simbol markdown tebal/miring.',
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            title: {
-              type: Type.STRING,
-              description: 'Judul utama artikel buletin dakwah.',
-            },
-            subtitle: {
-              type: Type.STRING,
-              description: 'Pengantar singkat di bawah judul utama.',
-            },
-            articleBody: {
-              type: Type.STRING,
-              description:
-                'Isi artikel utama 350-430 kata dalam 3-4 paragraf dipisahkan \\n\\n, opsional sub-judul diawali ## .',
-            },
-            arabicQuote: {
-              type: Type.STRING,
-              description: 'Teks Arab Al-Quran atau Hadis terkait dengan harakat.',
-            },
-            quoteTranslation: {
-              type: Type.STRING,
-              description: 'Terjemahan bahasa Indonesia dari dalil.',
-            },
-            quoteSource: {
-              type: Type.STRING,
-              description: 'Rujukan surat/ayat atau perawi hadis.',
-            },
-            wisdomTitle: {
-              type: Type.STRING,
-              description: 'Judul kotak rubrik pojok hikmah.',
-            },
-            wisdomContent: {
-              type: Type.STRING,
-              description: 'Isi ringkas poin hikmah penutup.',
-            },
+  const rawText = await generateWithModelFallback(ai, {
+    contents: prompt,
+    config: {
+      systemInstruction:
+        'Anda adalah redaktur ahli buletin dakwah Islami berbahasa Indonesia dengan pemahaman mendalam terhadap kaidah penulisan media cetak masjid, adab dakwah Ahlus Sunnah, serta kerapian tata letak satu halaman cetak. Tulis seluruh teks dalam bahasa Indonesia yang baku, mengalir, dan menyentuh hati tanpa simbol markdown tebal/miring.',
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          title: {
+            type: Type.STRING,
+            description: 'Judul utama artikel buletin dakwah.',
           },
-          required: [
-            'title',
-            'subtitle',
-            'articleBody',
-            'arabicQuote',
-            'quoteTranslation',
-            'quoteSource',
-            'wisdomTitle',
-            'wisdomContent',
-          ],
+          subtitle: {
+            type: Type.STRING,
+            description: 'Pengantar singkat di bawah judul utama.',
+          },
+          articleBody: {
+            type: Type.STRING,
+            description:
+              'Isi artikel utama 350-430 kata dalam 3-4 paragraf dipisahkan \\n\\n, opsional sub-judul diawali ## .',
+          },
+          arabicQuote: {
+            type: Type.STRING,
+            description: 'Teks Arab Al-Quran atau Hadis terkait dengan harakat.',
+          },
+          quoteTranslation: {
+            type: Type.STRING,
+            description: 'Terjemahan bahasa Indonesia dari dalil.',
+          },
+          quoteSource: {
+            type: Type.STRING,
+            description: 'Rujukan surat/ayat atau perawi hadis.',
+          },
+          wisdomTitle: {
+            type: Type.STRING,
+            description: 'Judul kotak rubrik pojok hikmah.',
+          },
+          wisdomContent: {
+            type: Type.STRING,
+            description: 'Isi ringkas poin hikmah penutup.',
+          },
         },
+        required: [
+          'title',
+          'subtitle',
+          'articleBody',
+          'arabicQuote',
+          'quoteTranslation',
+          'quoteSource',
+          'wisdomTitle',
+          'wisdomContent',
+        ],
       },
-    });
+    },
+  });
 
-    const rawText = (response.text ?? '{}').trim();
-    return JSON.parse(rawText) as GeneratedDraft;
-  } catch (error) {
-    throw mapGeminiError(error);
-  }
+  return JSON.parse(rawText) as GeneratedDraft;
 }
 
 export async function condenseBulletinArticle(params: {
@@ -197,38 +234,32 @@ Instruksi:
 3. Jangan gunakan tanda markdown seperti ** atau *.
 4. Kembalikan juga "subtitle" yang ringkas (1 kalimat padat, 10-18 kata) dan "title" yang tetap kuat.`;
 
-  try {
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
-      contents: prompt,
-      config: {
-        systemInstruction:
-          'Anda adalah penyunting senior media cetak dakwah yang ahli memadatkan naskah panjang menjadi edisi buletin yang padat, bernas, dan pas dengan ruang kolom cetak.',
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            title: {
-              type: Type.STRING,
-              description: 'Judul artikel yang rapi.',
-            },
-            subtitle: {
-              type: Type.STRING,
-              description: 'Pengantar singkat 1 kalimat.',
-            },
-            articleBody: {
-              type: Type.STRING,
-              description: 'Isi artikel yang telah dirapikan dan dipadatkan.',
-            },
+  const rawText = await generateWithModelFallback(ai, {
+    contents: prompt,
+    config: {
+      systemInstruction:
+        'Anda adalah penyunting senior media cetak dakwah yang ahli memadatkan naskah panjang menjadi edisi buletin yang padat, bernas, dan pas dengan ruang kolom cetak.',
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          title: {
+            type: Type.STRING,
+            description: 'Judul artikel yang rapi.',
           },
-          required: ['title', 'subtitle', 'articleBody'],
+          subtitle: {
+            type: Type.STRING,
+            description: 'Pengantar singkat 1 kalimat.',
+          },
+          articleBody: {
+            type: Type.STRING,
+            description: 'Isi artikel yang telah dirapikan dan dipadatkan.',
+          },
         },
+        required: ['title', 'subtitle', 'articleBody'],
       },
-    });
+    },
+  });
 
-    const rawText = (response.text ?? '{}').trim();
-    return JSON.parse(rawText) as CondensedResult;
-  } catch (error) {
-    throw mapGeminiError(error);
-  }
+  return JSON.parse(rawText) as CondensedResult;
 }
