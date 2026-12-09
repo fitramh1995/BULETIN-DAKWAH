@@ -467,7 +467,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
   ) => (
     <div
       key={`sheet-${pageNumber}`}
-      className="mx-auto shrink-0"
+      className="bulletin-sheet-frame mx-auto shrink-0"
       style={{
         width: `${baseWidthPx * zoom}px`,
         height: `${baseHeightPx * zoom}px`,
@@ -515,7 +515,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
   return (
     <section
       ref={containerRef}
-      className="flex flex-1 flex-col bg-[#E8EAEF] lg:h-[calc(100vh-61px)] lg:w-[55%]"
+      className="bulletin-preview-section flex flex-1 flex-col bg-[#E8EAEF] lg:h-[calc(100vh-61px)] lg:w-[55%]"
     >
       {/* Pengaturan Dinamis Ukuran & Orientasi Kertas @page Saat Cetak serta Warna Drop Cap */}
       <style>{`

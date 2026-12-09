@@ -5,6 +5,8 @@ import { TopToolbar } from './components/TopToolbar';
 import { EMPTY_BULLETIN, SAMPLE_BULLETIN } from './data/presets';
 import { BulletinData } from './types/bulletin';
 import { countWords } from './utils/articleParser';
+import { exportBulletinToDocx } from './utils/exportDocx';
+import { exportBulletinToPdf } from './utils/exportPdf';
 
 const STORAGE_KEY = 'studio_buletin_dakwah_draft_v2';
 
@@ -35,6 +37,9 @@ export default function App() {
   const [isOverflowing, setIsOverflowing] = useState(false);
   const [lastSavedText, setLastSavedText] = useState<string>('Tersimpan otomatis');
   const [justSaved, setJustSaved] = useState(false);
+  const [isExportingWord, setIsExportingWord] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const wordCount = useMemo(
     () => countWords(bulletinData.articleBody),
@@ -86,9 +91,41 @@ export default function App() {
     setActiveTab('identity');
   }, []);
 
-  const handlePrint = useCallback(() => {
-    window.print();
-  }, []);
+  const handleExportPdf = useCallback(async () => {
+    setExportError(null);
+    setIsExportingPdf(true);
+    try {
+      if (mobilePane !== 'preview' && window.innerWidth < 1024) {
+        setMobilePane('preview');
+        await new Promise<void>((resolve) =>
+          window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()))
+        );
+      }
+      await exportBulletinToPdf(bulletinData);
+    } catch {
+      try {
+        window.print();
+      } catch {
+        setExportError(
+          'Gagal membuat file PDF. Pastikan pratinjau buletin terlihat lalu coba lagi.'
+        );
+      }
+    } finally {
+      setIsExportingPdf(false);
+    }
+  }, [bulletinData, mobilePane]);
+
+  const handleExportWord = useCallback(async () => {
+    setExportError(null);
+    setIsExportingWord(true);
+    try {
+      await exportBulletinToDocx(bulletinData);
+    } catch {
+      setExportError('Gagal membuat file Word (.docx). Silakan coba beberapa saat lagi.');
+    } finally {
+      setIsExportingWord(false);
+    }
+  }, [bulletinData]);
 
   const handleApplyDraft = useCallback(
     (draft: {
@@ -150,11 +187,27 @@ export default function App() {
       <TopToolbar
         lastSavedText={lastSavedText}
         justSaved={justSaved}
+        isExportingWord={isExportingWord}
+        isExportingPdf={isExportingPdf}
         onSaveDraft={handleSaveDraft}
         onLoadSample={handleLoadSample}
         onReset={handleReset}
-        onPrint={handlePrint}
+        onExportWord={handleExportWord}
+        onExportPdf={handleExportPdf}
       />
+
+      {exportError && (
+        <div className="no-print flex items-center justify-between gap-3 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-800 sm:px-6">
+          <span>{exportError}</span>
+          <button
+            type="button"
+            onClick={() => setExportError(null)}
+            className="font-semibold text-rose-900 underline cursor-pointer"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
 
       {/* Pengalih Panel khusus Mobile / Tablet */}
       <div className="no-print flex border-b border-slate-200 bg-white px-4 py-2 lg:hidden">
@@ -205,7 +258,7 @@ export default function App() {
         </div>
 
         <div
-          className={`${
+          className={`bulletin-preview-container ${
             mobilePane === 'preview' ? 'block' : 'hidden'
           } lg:contents`}
         >

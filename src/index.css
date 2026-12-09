@@ -38,6 +38,10 @@
   padding-bottom: 0.1rem;
 }
 
+.exporting-pdf .bulletin-margin-guide {
+  border-color: transparent !important;
+}
+
 /* Gaya cetak ketat agar hanya area kertas buletin yang tercetak penuh */
 @media print {
   html,
@@ -54,6 +58,19 @@
 
   .no-print {
     display: none !important;
+  }
+
+  .bulletin-preview-container {
+    display: block !important;
+  }
+
+  .bulletin-preview-section {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    overflow: visible !important;
   }
 
   #bulletin-print-viewport {
@@ -75,7 +92,14 @@
     gap: 0 !important;
   }
 
+  .bulletin-sheet-frame {
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+  }
+
   .bulletin-sheet {
+    transform: none !important;
     box-shadow: none !important;
     border: none !important;
     margin: 0 !important;

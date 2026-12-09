@@ -1,22 +1,36 @@
 import React, { useState } from 'react';
-import { BookOpenCheck, Check, FileText, Printer, RotateCcw, Save } from 'lucide-react';
+import {
+  BookOpenCheck,
+  Check,
+  Download,
+  FileDown,
+  FileText,
+  RotateCcw,
+  Save,
+} from 'lucide-react';
 
 interface TopToolbarProps {
   lastSavedText: string;
   justSaved: boolean;
+  isExportingWord?: boolean;
+  isExportingPdf?: boolean;
   onSaveDraft: () => void;
   onLoadSample: () => void;
   onReset: () => void;
-  onPrint: () => void;
+  onExportWord: () => void;
+  onExportPdf: () => void;
 }
 
 export const TopToolbar: React.FC<TopToolbarProps> = ({
   lastSavedText,
   justSaved,
+  isExportingWord = false,
+  isExportingPdf = false,
   onSaveDraft,
   onLoadSample,
   onReset,
-  onPrint,
+  onExportWord,
+  onExportPdf,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -42,7 +56,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
       </div>
 
       {/* Zona 2 & 3: Status Simpan & Tombol Aksi */}
-      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
         <span className="hidden md:inline-flex items-center gap-1.5 text-xs text-slate-500 whitespace-nowrap mr-1">
           {justSaved ? (
             <>
@@ -102,11 +116,22 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
 
         <button
           type="button"
-          onClick={onPrint}
-          className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 whitespace-nowrap shrink-0 cursor-pointer"
+          onClick={onExportWord}
+          disabled={isExportingWord || isExportingPdf}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-800 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <Printer className="h-4 w-4" aria-hidden="true" />
-          <span>Cetak / Simpan PDF</span>
+          <FileDown className="h-4 w-4" aria-hidden="true" />
+          <span>{isExportingWord ? 'Menyiapkan...' : 'Download Word (.docx)'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onExportPdf}
+          disabled={isExportingPdf || isExportingWord}
+          className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Download className="h-4 w-4" aria-hidden="true" />
+          <span>{isExportingPdf ? 'Menyiapkan PDF...' : 'Download PDF'}</span>
         </button>
       </div>
     </header>
