@@ -1,12 +1,26 @@
 import React, { useState } from 'react';
-import { AlertCircle, CheckCircle2, Loader2, Minimize2, Sparkles } from 'lucide-react';
+import {
+  AlertCircle,
+  BookOpen,
+  CheckCircle2,
+  ListPlus,
+  Loader2,
+  Minimize2,
+  Sparkles,
+} from 'lucide-react';
 import {
   CondensedResult,
   condenseBulletinArticle,
+  continueBulletinDraft,
   generateBulletinDraft,
   GeneratedDraft,
 } from '../services/geminiService';
-import { AudienceOption, PaperSize, ToneOption } from '../types/bulletin';
+import {
+  ArticleLengthOption,
+  AudienceOption,
+  PaperSize,
+  ToneOption,
+} from '../types/bulletin';
 
 interface AiAssistantTabProps {
   currentTitle: string;
@@ -16,11 +30,27 @@ interface AiAssistantTabProps {
   paperSize: PaperSize;
   isOverflowing: boolean;
   onApplyDraft: (draft: GeneratedDraft) => void;
+  onAppendContinuation: (continuationBody: string) => void;
   onApplyCondensed: (result: CondensedResult) => void;
 }
 
 const AUDIENCE_OPTIONS: AudienceOption[] = ['Jamaah Umum', 'Remaja & Pemuda', 'Keluarga'];
 const TONE_OPTIONS: ToneOption[] = ['Sejuk & Menyentuh', 'Tegas & Menggugah', 'Ringan & Praktis'];
+
+const LENGTH_OPTIONS: {
+  id: ArticleLengthOption;
+  label: string;
+  desc: string;
+}[] = [
+  { id: 'ringkas', label: 'Ringkas', desc: '~300–500 kata' },
+  { id: 'sedang', label: 'Sedang', desc: '~800–1.200 kata' },
+  { id: 'panjang', label: 'Panjang', desc: '~1.500–2.500 kata' },
+  {
+    id: 'mendalam',
+    label: 'Edisi Kajian Mendalam',
+    desc: 'Per bagian/bab panjang secara bersambung',
+  },
+];
 
 const TOPIC_SUGGESTIONS = [
   'Menjaga Lisan di Era Media Sosial',
@@ -37,16 +67,22 @@ export const AiAssistantTab: React.FC<AiAssistantTabProps> = ({
   paperSize,
   isOverflowing,
   onApplyDraft,
+  onAppendContinuation,
   onApplyCondensed,
 }) => {
   const [topic, setTopic] = useState('');
   const [audience, setAudience] = useState<AudienceOption>('Jamaah Umum');
   const [tone, setTone] = useState<ToneOption>('Sejuk & Menyentuh');
+  const [lengthOption, setLengthOption] = useState<ArticleLengthOption>('ringkas');
+  const [nextFocus, setNextFocus] = useState('');
 
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isContinuing, setIsContinuing] = useState(false);
   const [isCondensing, setIsCondensing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+
+  const isBusy = isGenerating || isContinuing || isCondensing;
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,11 +100,14 @@ export const AiAssistantTab: React.FC<AiAssistantTabProps> = ({
         topic: topic.trim(),
         audience,
         tone,
+        lengthOption,
       });
 
       onApplyDraft(payload);
       setStatusNotice(
-        'Draf berhasil diisikan ke editor. Mohon periksa kembali teks Arab, harakat, serta nomor ayat atau hadis sebelum dicetak.'
+        lengthOption === 'mendalam'
+          ? 'Bagian 1 Edisi Kajian Mendalam berhasil dibuat. Gunakan tombol "Lanjutkan Bagian Berikutnya" di bawah untuk menyambung bab berikutnya. Mohon verifikasi ulang teks Arab dan rujukan dalil.'
+          : 'Draf berhasil diisikan ke editor. Mohon periksa kembali teks Arab, harakat, serta nomor ayat atau hadis sebelum dicetak.'
       );
     } catch (error) {
       setErrorMessage(
@@ -76,6 +115,40 @@ export const AiAssistantTab: React.FC<AiAssistantTabProps> = ({
       );
     } finally {
       setIsGenerating(false);
+    }
+  };
+
+  const handleContinueSection = async () => {
+    if (!currentBody.trim()) {
+      setErrorMessage('Belum ada naskah dasar. Buat draf atau tulis paragraf awal terlebih dahulu.');
+      return;
+    }
+
+    setErrorMessage(null);
+    setStatusNotice(null);
+    setIsContinuing(true);
+
+    try {
+      const payload = await continueBulletinDraft({
+        title: currentTitle || topic,
+        existingBody: currentBody,
+        audience,
+        tone,
+        lengthOption,
+        nextFocus: nextFocus.trim() || undefined,
+      });
+
+      onAppendContinuation(payload.continuationBody);
+      setNextFocus('');
+      setStatusNotice(
+        'Bagian lanjutan berhasil ditambahkan secara runtut di akhir artikel. Anda dapat mengulangi langkah ini untuk memperpanjang kajian hingga ribuan kata.'
+      );
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Terjadi kesalahan saat melanjutkan bagian berikutnya.'
+      );
+    } finally {
+      setIsContinuing(false);
     }
   };
 
@@ -98,7 +171,7 @@ export const AiAssistantTab: React.FC<AiAssistantTabProps> = ({
       });
 
       onApplyCondensed(payload);
-      setStatusNotice('Naskah artikel berhasil dirapikan dan dipadatkan sesuai batas halaman cetak.');
+      setStatusNotice('Naskah artikel berhasil dirapikan dan dipadatkan sesuai batas 1 halaman cetak.');
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Terjadi kesalahan saat memadatkan teks.'
@@ -114,9 +187,9 @@ export const AiAssistantTab: React.FC<AiAssistantTabProps> = ({
       <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3.5 text-xs leading-relaxed text-amber-950">
         <p className="font-semibold">Catatan Redaksi &amp; Verifikasi Dalil</p>
         <p className="mt-1 text-amber-900">
-          Asisten penulisan membantu menyusun draf awal dengan cepat. Sebelum diperbanyak atau dicetak,
-          pastikan untuk memverifikasi ulang ketepatan teks Arab, tanda baca, serta nomor ayat Al-Qur&apos;an
-          dan perawi hadis.
+          Asisten penulisan membantu menyusun draf awal maupun kajian bersambung. Sebelum diperbanyak
+          atau dicetak, pastikan untuk memverifikasi ulang ketepatan teks Arab, harakat, serta nomor
+          ayat Al-Qur&apos;an dan perawi hadis.
         </p>
       </div>
 
@@ -125,7 +198,7 @@ export const AiAssistantTab: React.FC<AiAssistantTabProps> = ({
         <div>
           <h2 className="text-sm font-semibold text-slate-900">Buat Draf Buletin Otomatis</h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Menghasilkan judul, artikel 350–450 kata, kutipan dalil terkait, dan poin hikmah penutup.
+            Pilih topik, target pembaca, nada bahasa, serta panjang naskah yang diinginkan.
           </p>
         </div>
 
@@ -152,6 +225,33 @@ export const AiAssistantTab: React.FC<AiAssistantTabProps> = ({
                 {suggestion}
               </button>
             ))}
+          </div>
+        </div>
+
+        {/* Pilihan Panjang Naskah */}
+        <div>
+          <span className="block text-xs font-medium text-slate-700 mb-2">Panjang Naskah</span>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {LENGTH_OPTIONS.map((option) => {
+              const active = lengthOption === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setLengthOption(option.id)}
+                  className={`flex flex-col items-start rounded-lg border p-2.5 text-left transition-colors cursor-pointer ${
+                    active
+                      ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="text-xs font-semibold">{option.label}</span>
+                  <span className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                    {option.desc}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -205,7 +305,7 @@ export const AiAssistantTab: React.FC<AiAssistantTabProps> = ({
 
         <button
           type="submit"
-          disabled={isGenerating || isCondensing}
+          disabled={isBusy}
           className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
         >
           {isGenerating ? (
@@ -244,30 +344,86 @@ export const AiAssistantTab: React.FC<AiAssistantTabProps> = ({
 
       <hr className="border-slate-200" />
 
-      {/* Alat Penyesuaian Panjang Naskah */}
+      {/* Bagian Lanjutkan Kajian Bersambung (Hingga Ribuan Kata) */}
+      <section className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <BookOpen className="h-4 w-4 text-emerald-800" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-slate-900">Perluas Naskah Bersambung</h2>
+          </div>
+          <span className="text-xs font-medium text-slate-600 tabular-nums">
+            Total: {wordCount.toLocaleString('id-ID')} kata
+          </span>
+        </div>
+
+        <p className="text-xs leading-relaxed text-slate-600">
+          Tambahkan bab atau pembahasan lanjutan secara runtut dari sub-judul terakhir tanpa
+          mengulang pembukaan. Dapat ditekan berulang kali untuk menyusun naskah 5.000–10.000+ kata.
+        </p>
+
+        <div>
+          <label htmlFor="nextFocusInput" className="block text-xs font-medium text-slate-700 mb-1">
+            Arah / Fokus Bagian Berikutnya (Opsional)
+          </label>
+          <input
+            id="nextFocusInput"
+            type="text"
+            value={nextFocus}
+            onChange={(e) => setNextFocus(e.target.value)}
+            placeholder="Contoh: Kisah teladan sahabat & langkah penerapan di keluarga"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-1 focus:ring-emerald-700"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={handleContinueSection}
+          disabled={isBusy || !currentBody.trim()}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-800 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-900 transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+        >
+          {isContinuing ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <span>Sedang Menyambung Bagian Berikutnya...</span>
+            </>
+          ) : (
+            <>
+              <ListPlus className="h-4 w-4" aria-hidden="true" />
+              <span>Lanjutkan Bagian Berikutnya</span>
+            </>
+          )}
+        </button>
+      </section>
+
+      <hr className="border-slate-200" />
+
+      {/* Alat Penyesuaian Panjang Naskah Ringkas */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-slate-900">Rapikan &amp; Padatkan Teks</h2>
-          <span className="text-xs text-slate-500 tabular-nums">Saat ini: {wordCount} kata</span>
+          <span className="text-xs text-slate-500 tabular-nums">
+            Saat ini: {wordCount.toLocaleString('id-ID')} kata
+          </span>
         </div>
         <p className="text-xs leading-relaxed text-slate-500">
-          Jika naskah artikel terlalu panjang dan melampaui batas halaman cetak{' '}
+          Gunakan fitur ini bila Anda ingin meringkas artikel menjadi edisi ringkas 1 halaman cetak{' '}
           {paperSize === 'a5'
             ? 'A5 Booklet (2 halaman)'
             : `${paperSize.toUpperCase()} (1 halaman)`}
-          , fitur ini akan meringkas kalimat secara proporsional tanpa menghilangkan pesan inti.
+          .
         </p>
 
         {isOverflowing && (
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            Indikator pratinjau mendeteksi teks melebihi tinggi halaman cetak. Disarankan memadatkan teks.
+            Indikator pratinjau mendeteksi halaman awal penuh. Gunakan &ldquo;Rapikan &amp; Padatkan
+            Teks&rdquo; bila menginginkan edisi ringkas 1 halaman.
           </div>
         )}
 
         <button
           type="button"
           onClick={handleCondense}
-          disabled={isGenerating || isCondensing || !currentBody.trim()}
+          disabled={isBusy || !currentBody.trim()}
           className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
         >
           {isCondensing ? (

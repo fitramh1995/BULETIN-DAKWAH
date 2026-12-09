@@ -12,6 +12,8 @@ export type AudienceOption = 'Jamaah Umum' | 'Remaja & Pemuda' | 'Keluarga';
 
 export type ToneOption = 'Sejuk & Menyentuh' | 'Tegas & Menggugah' | 'Ringan & Praktis';
 
+export type ArticleLengthOption = 'ringkas' | 'sedang' | 'panjang' | 'mendalam';
+
 export type ImageFitMode = 'cover' | 'contain' | 'tile';
 
 export interface BulletinImageItem {

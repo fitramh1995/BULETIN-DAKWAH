@@ -117,6 +117,17 @@ export default function App() {
     []
   );
 
+  const handleAppendContinuation = useCallback((continuationBody: string) => {
+    const trimmed = continuationBody.trim();
+    if (!trimmed) return;
+    setBulletinData((prev) => ({
+      ...prev,
+      articleBody: prev.articleBody.trim()
+        ? `${prev.articleBody.trim()}\n\n${trimmed}`
+        : trimmed,
+    }));
+  }, []);
+
   const handleApplyCondensed = useCallback(
     (result: { title: string; subtitle: string; articleBody: string }) => {
       setBulletinData((prev) => ({
@@ -188,6 +199,7 @@ export default function App() {
             isOverflowing={isOverflowing}
             onChange={handleFieldChange}
             onApplyDraft={handleApplyDraft}
+            onAppendContinuation={handleAppendContinuation}
             onApplyCondensed={handleApplyCondensed}
           />
         </div>

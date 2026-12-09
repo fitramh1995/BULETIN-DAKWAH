@@ -4,8 +4,8 @@ import { THEME_PALETTES } from '../data/presets';
 import { BulletinColumns, BulletinData, PaperSize, ThemePalette } from '../types/bulletin';
 import {
   ArticleBlock,
+  paginateBulletinBlocks,
   parseArticleBlocks,
-  splitBlocksForA5Booklet,
 } from '../utils/articleParser';
 
 interface BulletinPreviewProps {
@@ -40,22 +40,49 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
   const palette = THEME_PALETTES[data.theme];
   const containerRef = useRef<HTMLDivElement | null>(null);
   const page1ContentRef = useRef<HTMLDivElement | null>(null);
-  const page2ContentRef = useRef<HTMLDivElement | null>(null);
 
   const [zoom, setZoom] = useState<number>(0.75);
   const [userAdjustedZoom, setUserAdjustedZoom] = useState(false);
   const [densityStatus, setDensityStatus] = useState<{
     isOverflowing: boolean;
     fillPercentage: number;
-    overflowPageLabel: string;
   }>({
     isOverflowing: false,
     fillPercentage: 0,
-    overflowPageLabel: '',
   });
 
   const blocks = useMemo(() => parseArticleBlocks(data.articleBody), [data.articleBody]);
-  const a5Split = useMemo(() => splitBlocksForA5Booklet(blocks), [blocks]);
+
+  const hasDalil = Boolean(data.arabicQuote.trim() || data.quoteTranslation.trim());
+  const hasWisdom = Boolean(
+    data.showWisdomBox && (data.wisdomTitle.trim() || data.wisdomContent.trim())
+  );
+
+  const pages = useMemo(
+    () =>
+      paginateBulletinBlocks(blocks, {
+        paperSize: data.paperSize,
+        orientation: data.orientation,
+        marginMm: data.marginMm,
+        columns: data.columns,
+        hasDalil,
+        hasWisdom,
+        imageCount: data.images?.length ?? 0,
+      }),
+    [
+      blocks,
+      data.paperSize,
+      data.orientation,
+      data.marginMm,
+      data.columns,
+      hasDalil,
+      hasWisdom,
+      data.images?.length,
+    ]
+  );
+
+  const totalPages = pages.length;
+  const isMultiPage = totalPages > 1;
 
   const baseDims = PAPER_DIMENSIONS[data.paperSize];
   const effectiveWidthMm = data.orientation === 'landscape' ? baseDims.heightMm : baseDims.widthMm;
@@ -85,51 +112,32 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
     return () => observer.disconnect();
   }, [baseWidthPx, userAdjustedZoom]);
 
-  // Ukur tinggi konten aktual terhadap batas halaman cetak
+  // Ukur kepadatan halaman pertama bila edisi 1 halaman; aman untuk naskah multi-halaman
   useLayoutEffect(() => {
     const measure = () => {
-      const p1 = page1ContentRef.current;
-      const p2 = page2ContentRef.current;
+      if (isMultiPage) {
+        setDensityStatus({ isOverflowing: false, fillPercentage: 100 });
+        onOverflowChange(false);
+        return;
+      }
 
+      const p1 = page1ContentRef.current;
       if (!p1) return;
 
-      const p1Overflow = p1.scrollHeight > p1.clientHeight + 3;
+      const p1Overflow = p1.scrollHeight > p1.clientHeight + 4;
       const p1Ratio = p1.clientHeight > 0 ? Math.round((p1.scrollHeight / p1.clientHeight) * 100) : 0;
 
-      if (data.paperSize !== 'a5') {
-        const result = {
-          isOverflowing: p1Overflow,
-          fillPercentage: Math.min(p1Ratio, 150),
-          overflowPageLabel: p1Overflow ? `Halaman ${baseDims.label}` : '',
-        };
-        setDensityStatus(result);
-        onOverflowChange(result.isOverflowing);
-      } else {
-        const p2Overflow = p2 ? p2.scrollHeight > p2.clientHeight + 3 : false;
-        const p2Ratio =
-          p2 && p2.clientHeight > 0 ? Math.round((p2.scrollHeight / p2.clientHeight) * 100) : 0;
-        const maxRatio = Math.max(p1Ratio, p2Ratio);
-        const overflowing = p1Overflow || p2Overflow;
-
-        let label = '';
-        if (p1Overflow && p2Overflow) label = 'Halaman 1 & 2';
-        else if (p1Overflow) label = 'Halaman 1';
-        else if (p2Overflow) label = 'Halaman 2';
-
-        const result = {
-          isOverflowing: overflowing,
-          fillPercentage: Math.min(maxRatio, 150),
-          overflowPageLabel: label,
-        };
-        setDensityStatus(result);
-        onOverflowChange(result.isOverflowing);
-      }
+      setDensityStatus({
+        isOverflowing: p1Overflow,
+        fillPercentage: Math.min(p1Ratio, 150),
+      });
+      onOverflowChange(p1Overflow);
     };
 
     measure();
     const timer = window.setTimeout(measure, 120);
     return () => window.clearTimeout(timer);
-  }, [data, blocks, zoom, baseDims.label, onOverflowChange]);
+  }, [data, blocks, zoom, isMultiPage, onOverflowChange]);
 
   const bodyFontClass = data.typography === 'serif' ? 'font-print-serif' : 'font-print-sans';
   const headingFontClass = data.typography === 'serif' ? 'font-print-display' : 'font-print-sans';
@@ -252,7 +260,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
   };
 
   const renderDalilBox = (compactMode: boolean) => {
-    if (!data.arabicQuote.trim() && !data.quoteTranslation.trim()) {
+    if (!hasDalil) {
       return null;
     }
 
@@ -299,7 +307,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
   };
 
   const renderWisdomBox = (compactMode: boolean) => {
-    if (!data.showWisdomBox || (!data.wisdomTitle.trim() && !data.wisdomContent.trim())) {
+    if (!hasWisdom) {
       return null;
     }
 
@@ -338,7 +346,6 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
 
   const renderMasthead = (compactMode: boolean) => (
     <header className={compactMode ? 'mb-2.5' : 'mb-4'}>
-      {/* Baris Identitas Lembaga & Tanggal */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 text-[8pt] font-medium tracking-wide text-slate-600 tabular-nums">
         <span className="uppercase font-semibold" style={{ color: palette.subtleText }}>
           {data.organizationName || 'Nama Lembaga / Masjid'}
@@ -356,9 +363,12 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
         </div>
       </div>
 
-      {/* Bingkai Garis Khas Media Cetak Islami */}
       <div
-        className={compactMode ? 'border-t-[2.5px] border-b py-1.5 text-center' : 'border-t-[3px] border-b py-2.5 text-center'}
+        className={
+          compactMode
+            ? 'border-t-[2.5px] border-b py-1.5 text-center'
+            : 'border-t-[3px] border-b py-2.5 text-center'
+        }
         style={{ borderColor: palette.headerBorder }}
       >
         <h1
@@ -408,10 +418,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
   );
 
   const renderFooter = (paletteObj: ThemePalette, pageLabel?: string) => (
-    <footer
-      className="mt-auto pt-2 border-t-2"
-      style={{ borderColor: paletteObj.headerBorder }}
-    >
+    <footer className="mt-auto pt-2 border-t-2" style={{ borderColor: paletteObj.headerBorder }}>
       <div
         className="rounded px-3 py-1.5 text-[7.9pt] leading-[1.42] text-slate-700"
         style={{ backgroundColor: paletteObj.footerBg }}
@@ -436,7 +443,8 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
 
     if (data.bgType === 'image' && data.bgImageUrl) {
       const repeatStyle = data.bgFit === 'tile' ? 'repeat' : 'no-repeat';
-      const sizeStyle = data.bgFit === 'contain' ? 'contain' : data.bgFit === 'cover' ? 'cover' : 'auto';
+      const sizeStyle =
+        data.bgFit === 'contain' ? 'contain' : data.bgFit === 'cover' ? 'cover' : 'auto';
       return {
         backgroundColor: '#ffffff',
         backgroundImage: `url("${data.bgImageUrl}")`,
@@ -449,12 +457,16 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
     return { backgroundColor: '#ffffff' };
   };
 
+  const isCompactPaper = data.paperSize === 'a5' || data.orientation === 'landscape';
+  const orientationLabel = data.orientation === 'landscape' ? 'Lanskap' : 'Potret';
+
   const renderPageSheet = (
-    pageNumber: 1 | 2,
-    contentRef: React.RefObject<HTMLDivElement | null>,
+    pageNumber: number,
+    contentRef: React.RefObject<HTMLDivElement | null> | undefined,
     children: React.ReactNode
   ) => (
     <div
+      key={`sheet-${pageNumber}`}
       className="mx-auto shrink-0"
       style={{
         width: `${baseWidthPx * zoom}px`,
@@ -463,7 +475,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
     >
       <article
         className={`bulletin-sheet ${
-          data.paperSize === 'a5' ? 'bulletin-sheet-a5' : ''
+          isMultiPage ? 'bulletin-sheet-break' : ''
         } relative text-slate-900 shadow-lg ring-1 ring-slate-900/5 overflow-hidden`}
         style={{
           width: `${effectiveWidthMm}mm`,
@@ -473,7 +485,6 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
           ...renderPageBackgroundStyle(),
         }}
       >
-        {/* Lapisan Transparansi Background Image */}
         {data.bgEnabled && data.bgType === 'image' && data.bgImageUrl && (
           <div
             className="absolute inset-0 pointer-events-none"
@@ -484,12 +495,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
           />
         )}
 
-        {/* Area Margin Cetak Sesuai Pengaturan marginMm */}
-        <div
-          className="relative z-10 h-full w-full"
-          style={{ padding: `${data.marginMm}mm` }}
-        >
-          {/* Garis Panduan Margin Tipis di Layar (Otomatis Hilang Saat Print) */}
+        <div className="relative z-10 h-full w-full" style={{ padding: `${data.marginMm}mm` }}>
           <div
             ref={contentRef}
             className="bulletin-margin-guide flex h-full w-full flex-col overflow-hidden border border-dashed border-slate-200/75 p-[1.5mm]"
@@ -498,16 +504,13 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
           </div>
         </div>
       </article>
-      {data.paperSize === 'a5' && (
+      {isMultiPage && (
         <p className="no-print mt-1.5 text-center text-[11px] font-medium text-slate-500 tabular-nums">
-          Halaman {pageNumber} dari 2 (A5 {data.orientation === 'landscape' ? 'Lanskap' : 'Potret'})
+          Halaman {pageNumber} dari {totalPages} ({baseDims.label} {orientationLabel})
         </p>
       )}
     </div>
   );
-
-  const isCompactPaper = data.paperSize === 'a5' || data.orientation === 'landscape';
-  const orientationLabel = data.orientation === 'landscape' ? 'Lanskap' : 'Potret';
 
   return (
     <section
@@ -530,7 +533,6 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
       {/* Toolbar Preview & Indikator Kepadatan */}
       <div className="no-print border-b border-slate-200/80 bg-white/90 px-4 py-2.5 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Ringkasan Format Kertas */}
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 tabular-nums">
             <span className="font-semibold text-slate-800">Pratinjau Kertas</span>
             <span aria-hidden="true">·</span>
@@ -542,9 +544,10 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
             <span>Margin {data.marginMm} mm</span>
             <span aria-hidden="true">·</span>
             <span>{data.columns} Kolom</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-medium text-slate-800">{totalPages} Halaman</span>
           </div>
 
-          {/* Kontrol Zoom */}
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -590,15 +593,27 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
           </div>
         </div>
 
-        {/* Indikator Kepadatan Teks */}
+        {/* Indikator Kepadatan Teks / Info Multi-Halaman */}
         <div className="mt-2.5">
-          {densityStatus.isOverflowing ? (
+          {isMultiPage ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <div className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                <span>
+                  Tata letak multi-halaman otomatis · {totalPages} halaman siap dicetak tanpa terpotong
+                </span>
+              </div>
+              <span className="tabular-nums text-[11px] text-slate-500">
+                {baseDims.label} {orientationLabel}
+              </span>
+            </div>
+          ) : densityStatus.isOverflowing ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
                 <span>
-                  <strong className="font-semibold">Teks melebihi batas halaman</strong> (
-                  {densityStatus.overflowPageLabel}). Sebagian naskah berisiko terpotong saat dicetak.
+                  <strong className="font-semibold">Teks padat di batas halaman</strong>. Gunakan
+                  Asisten AI untuk memadatkan bila ingin muat sangat lega dalam 1 lembar.
                 </span>
               </div>
               <button
@@ -615,7 +630,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
               <div className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
                 <span>
-                  Kepadatan teks proporsional · Muat sempurna dalam batas halaman cetak
+                  Kepadatan teks proporsional · Muat sempurna dalam 1 halaman cetak
                 </span>
               </div>
               <span className="tabular-nums text-[11px] text-slate-500">
@@ -626,86 +641,33 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
         </div>
       </div>
 
-      {/* Kanvas Kertas Print-Ready */}
+      {/* Kanvas Kertas Print-Ready (Mendukung 1 Halaman hingga Banyak Halaman) */}
       <div
         id="bulletin-print-viewport"
         className="flex-1 overflow-auto px-4 py-6 sm:px-8 sm:py-8"
       >
-        <div
-          id="bulletin-zoom-wrapper"
-          className="flex flex-col items-center gap-8"
-        >
-          {data.paperSize !== 'a5' ? (
-            renderPageSheet(
-              1,
-              page1ContentRef,
+        <div id="bulletin-zoom-wrapper" className="flex flex-col items-center gap-8">
+          {pages.map((pageBlocks, pageIndex) => {
+            const pageNumber = pageIndex + 1;
+            const isFirstPage = pageIndex === 0;
+            const isLastPage = pageIndex === totalPages - 1;
+            const effectiveColumns =
+              isFirstPage && data.paperSize === 'a5' && data.columns === 3 ? 2 : data.columns;
+
+            return renderPageSheet(
+              pageNumber,
+              isFirstPage ? page1ContentRef : undefined,
               <div className={`flex min-h-full flex-col ${bodyFontClass} text-slate-800`}>
-                {renderMasthead(data.orientation === 'landscape')}
-                {renderArticleHeadline(data.orientation === 'landscape')}
-
-                {/* Gambar / Ilustrasi yang Disisipkan */}
-                {renderImagesList()}
-
-                {/* Isi Artikel Sesuai Jumlah Kolom */}
-                <div
-                  className={getColumnsClass(data.columns, data.orientation === 'landscape')}
-                  style={
-                    data.columns > 1
-                      ? { columnRule: `1px solid ${palette.columnRuleColor}` }
-                      : undefined
-                  }
-                >
-                  {renderArticleBlocks(blocks, true, data.orientation === 'landscape')}
-                </div>
-
-                {/* Kotak Dalil Utama */}
-                {renderDalilBox(data.orientation === 'landscape')}
-
-                {/* Kotak Pojok Hikmah */}
-                {renderWisdomBox(data.orientation === 'landscape')}
-
-                {/* Footer Info Kegiatan & Donasi */}
-                {renderFooter(palette)}
-              </div>
-            )
-          ) : (
-            <>
-              {/* Halaman 1 A5: Muka Depan */}
-              {renderPageSheet(
-                1,
-                page1ContentRef,
-                <div className={`flex min-h-full flex-col ${bodyFontClass} text-slate-800`}>
-                  {renderMasthead(true)}
-                  {renderArticleHeadline(true)}
-                  {renderImagesList()}
-                  {renderDalilBox(true)}
+                {isFirstPage ? (
+                  <>
+                    {renderMasthead(isCompactPaper)}
+                    {renderArticleHeadline(isCompactPaper)}
+                    {renderImagesList()}
+                    {isMultiPage && renderDalilBox(isCompactPaper)}
+                  </>
+                ) : (
                   <div
-                    className={`mt-1 flex-1 ${getColumnsClass(
-                      data.columns === 3 ? 2 : data.columns,
-                      isCompactPaper
-                    )}`}
-                    style={
-                      data.columns > 1
-                        ? { columnRule: `1px solid ${palette.columnRuleColor}` }
-                        : undefined
-                    }
-                  >
-                    {renderArticleBlocks(a5Split.page1Blocks, true, true)}
-                  </div>
-                  <div className="mt-auto pt-2 border-t border-slate-200 flex items-center justify-between text-[7.5pt] italic text-slate-500">
-                    <span>Bersambung ke halaman berikutnya</span>
-                    <span className="not-italic font-medium tabular-nums">Halaman 1 / 2</span>
-                  </div>
-                </div>
-              )}
-
-              {/* Halaman 2 A5: Lanjutan, Hikmah & Footer */}
-              {renderPageSheet(
-                2,
-                page2ContentRef,
-                <div className={`flex min-h-full flex-col ${bodyFontClass} text-slate-800`}>
-                  <div
-                    className="mb-2.5 flex items-center justify-between border-b pb-1.5 text-[7.8pt] font-medium text-slate-500 tabular-nums"
+                    className="mb-3 flex items-center justify-between border-b pb-1.5 text-[7.8pt] font-medium text-slate-500 tabular-nums"
                     style={{ borderColor: palette.headerBorder }}
                   >
                     <span className="font-semibold" style={{ color: palette.primaryText }}>
@@ -715,30 +677,38 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
                       {data.editionNumber} · {data.gregorianDate}
                     </span>
                   </div>
+                )}
 
-                  <div
-                    className={getColumnsClass(data.columns, true)}
-                    style={
-                      data.columns > 1
-                        ? { columnRule: `1px solid ${palette.columnRuleColor}` }
-                        : undefined
-                    }
-                  >
-                    {a5Split.page2Blocks.length > 0 ? (
-                      renderArticleBlocks(a5Split.page2Blocks, false, true)
-                    ) : (
-                      <p className="italic text-[8.8pt] text-slate-400">
-                        Lanjutan artikel akan tampil di halaman kedua saat naskah bertambah panjang.
-                      </p>
-                    )}
-                  </div>
-
-                  {renderWisdomBox(true)}
-                  {renderFooter(palette, 'Halaman 2 / 2')}
+                <div
+                  className={getColumnsClass(effectiveColumns, isCompactPaper)}
+                  style={
+                    effectiveColumns > 1
+                      ? { columnRule: `1px solid ${palette.columnRuleColor}` }
+                      : undefined
+                  }
+                >
+                  {renderArticleBlocks(pageBlocks, isFirstPage, isCompactPaper)}
                 </div>
-              )}
-            </>
-          )}
+
+                {!isMultiPage && renderDalilBox(isCompactPaper)}
+                {isLastPage && renderWisdomBox(isCompactPaper)}
+
+                {isLastPage ? (
+                  renderFooter(
+                    palette,
+                    isMultiPage ? `Halaman ${pageNumber} / ${totalPages}` : undefined
+                  )
+                ) : (
+                  <div className="mt-auto pt-2 border-t border-slate-200 flex items-center justify-between text-[7.5pt] italic text-slate-500">
+                    <span>Bersambung ke halaman berikutnya</span>
+                    <span className="not-italic font-medium tabular-nums">
+                      Halaman {pageNumber} / {totalPages}
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>

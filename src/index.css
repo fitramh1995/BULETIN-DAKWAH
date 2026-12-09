@@ -83,12 +83,12 @@
     break-inside: avoid;
   }
 
-  .bulletin-sheet-a5 {
+  .bulletin-sheet-break {
     page-break-after: always;
     break-after: page;
   }
 
-  .bulletin-sheet-a5:last-child {
+  .bulletin-sheet-break:last-child {
     page-break-after: auto;
     break-after: auto;
   }

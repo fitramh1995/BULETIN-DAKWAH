@@ -25,6 +25,7 @@ interface EditorPanelProps {
     wisdomTitle: string;
     wisdomContent: string;
   }) => void;
+  onAppendContinuation: (continuationBody: string) => void;
   onApplyCondensed: (result: {
     title: string;
     subtitle: string;
@@ -47,6 +48,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
   isOverflowing,
   onChange,
   onApplyDraft,
+  onAppendContinuation,
   onApplyCondensed,
 }) => {
   return (
@@ -98,6 +100,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
             paperSize={data.paperSize}
             isOverflowing={isOverflowing}
             onApplyDraft={onApplyDraft}
+            onAppendContinuation={onAppendContinuation}
             onApplyCondensed={onApplyCondensed}
           />
         )}
