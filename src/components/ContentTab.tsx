@@ -62,22 +62,28 @@ export const ContentTab: React.FC<ContentTabProps> = ({ data, wordCount, onChang
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-1.5">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
             <label htmlFor="articleBody" className="text-xs font-medium text-slate-700">
               Isi Artikel Utama
             </label>
-            <span className="text-xs text-slate-500 tabular-nums">{wordCount} kata</span>
+            <span
+              className={`text-xs tabular-nums ${
+                wordCount > 15000 ? 'font-semibold text-amber-700' : 'text-slate-500'
+              }`}
+            >
+              {wordCount.toLocaleString('id-ID')} / 15.000 kata
+            </span>
           </div>
           <textarea
             id="articleBody"
-            rows={10}
+            rows={12}
             value={data.articleBody}
             onChange={(e) => onChange('articleBody', e.target.value)}
-            placeholder="Tulis isi artikel di sini. Pisahkan antar paragraf dengan tombol Enter dua kali. Awali baris dengan ## untuk membuat sub-judul."
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-1 focus:ring-emerald-700"
+            placeholder="Tulis atau tempel isi artikel di sini hingga 15.000 kata. Pisahkan antar paragraf dengan tombol Enter dua kali. Awali baris dengan ## untuk membuat sub-judul."
+            className="min-h-[240px] w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-1 focus:ring-emerald-700"
           />
           <p className="mt-1.5 text-[11px] text-slate-500">
-            Tips format: Gunakan baris kosong untuk memisahkan paragraf, dan awali baris dengan{' '}
+            Mendukung naskah panjang hingga 15.000 kata. Gunakan baris kosong untuk memisahkan paragraf, dan awali baris dengan{' '}
             <code className="rounded bg-slate-100 px-1 py-0.5 text-slate-700">## </code> untuk sub-judul.
           </p>
         </div>

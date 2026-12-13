@@ -450,12 +450,7 @@ export const IdentityTab: React.FC<IdentityTabProps> = ({ data, onChange }) => {
                 <button
                   key={option.id}
                   type="button"
-                  onClick={() => {
-                    onChange('paperSize', option.id);
-                    if (option.id !== 'a5') {
-                      onChange('bookletTargetPages', null);
-                    }
-                  }}
+                  onClick={() => onChange('paperSize', option.id)}
                   className={`flex flex-col items-start rounded-lg border p-2.5 text-left transition-colors cursor-pointer ${
                     active
                       ? 'border-emerald-700 bg-emerald-50/70 text-slate-900'
@@ -468,38 +463,6 @@ export const IdentityTab: React.FC<IdentityTabProps> = ({ data, onChange }) => {
               );
             })}
           </div>
-
-          {data.paperSize === 'a5' && (
-            <div className="mt-2.5 rounded-lg border border-emerald-200 bg-emerald-50/50 p-2.5">
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="text-[11px] font-semibold text-emerald-950">
-                  Target Jumlah Halaman Booklet A5
-                </span>
-                <span className="text-[10px] text-emerald-800">
-                  Format Booklet A5
-                </span>
-              </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {([null, 4, 6, 8] as const).map((target) => {
-                  const active = data.bookletTargetPages === target;
-                  return (
-                    <button
-                      key={String(target)}
-                      type="button"
-                      onClick={() => onChange('bookletTargetPages', target)}
-                      className={`rounded-md border px-2 py-1.5 text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
-                        active
-                          ? 'border-emerald-700 bg-emerald-800 text-white'
-                          : 'border-emerald-200 bg-white text-slate-700 hover:bg-emerald-50'
-                      }`}
-                    >
-                      {target === null ? 'Otomatis' : `${target} Halaman`}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Orientasi (Orientation) */}

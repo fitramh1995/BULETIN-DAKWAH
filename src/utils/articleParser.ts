@@ -1,5 +1,4 @@
 import {
-  BookletPageTarget,
   BulletinColumns,
   PaperOrientation,
   PaperSize,
@@ -104,7 +103,6 @@ export interface PaginateOptions {
   hasWisdom: boolean;
   imageCount: number;
   bodyFontSize?: TypographySize;
-  bookletTargetPages?: BookletPageTarget | null;
 }
 
 /**
@@ -221,13 +219,13 @@ export function paginateBulletinBlocks(
       if (block.type === 'heading' && currentPage.length > 0) {
         const nextBlock = normalizedBlocks[i + 1];
         const previewNextCost = nextBlock ? Math.min(200, nextBlock.text.length) : 0;
-        if (currentUsedChars + blockCost + previewNextCost > pageCapacity && pages.length < 120) {
+        if (currentUsedChars + blockCost + previewNextCost > pageCapacity && pages.length < 300) {
           pushCurrentPage();
         }
       } else if (
         currentPage.length > 0 &&
         currentUsedChars + blockCost > pageCapacity &&
-        pages.length < 120
+        pages.length < 300
       ) {
         pushCurrentPage();
       }
@@ -243,37 +241,11 @@ export function paginateBulletinBlocks(
     return pages;
   };
 
-  let pages = paginateWithFactor(1);
+  const pages = paginateWithFactor(1);
 
-  // Pada Booklet A5 dengan target 4, 6, atau 8 halaman, sesuaikan distribusi bila halaman masih kurang dari target tanpa melebihi kapasitas
+  // Pada mode A5 Booklet minimal 2 halaman bila naskah memiliki > 1 blok
   if (
     options.paperSize === 'a5' &&
-    options.bookletTargetPages &&
-    pages.length < options.bookletTargetPages &&
-    normalizedBlocks.length >= options.bookletTargetPages
-  ) {
-    for (const factor of [0.88, 0.78, 0.68, 0.6]) {
-      const candidate = paginateWithFactor(factor);
-      if (candidate.length >= options.bookletTargetPages) {
-        pages = candidate.slice(0, options.bookletTargetPages - 1);
-        const remainingBlocks = candidate.slice(options.bookletTargetPages - 1).flat();
-        // Pastikan sisa blok tetap muat aman di halaman terakhir jika tidak terlalu padat
-        const lastPageCost = remainingBlocks.reduce((s, b) => s + b.text.length + 55, 0);
-        if (lastPageCost <= getCapacityForPage(options.bookletTargetPages)) {
-          pages.push(remainingBlocks);
-        } else {
-          pages = candidate;
-        }
-        break;
-      }
-      pages = candidate;
-    }
-  }
-
-  // Pada mode A5 Booklet tanpa target spesifik minimal 2 halaman bila naskah memiliki > 1 blok
-  if (
-    options.paperSize === 'a5' &&
-    !options.bookletTargetPages &&
     pages.length === 1 &&
     normalizedBlocks.length > 1
   ) {

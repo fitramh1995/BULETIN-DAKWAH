@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ZoomIn, ZoomOut } from 'lucide-react';
 import { THEME_PALETTES } from '../data/presets';
 import { BulletinColumns, BulletinData, PaperSize, ThemePalette } from '../types/bulletin';
@@ -46,7 +46,8 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
     fillPercentage: 0,
   });
 
-  const blocks = useMemo(() => parseArticleBlocks(data.articleBody), [data.articleBody]);
+  const deferredArticleBody = useDeferredValue(data.articleBody);
+  const blocks = useMemo(() => parseArticleBlocks(deferredArticleBody), [deferredArticleBody]);
 
   const hasDalil = Boolean(data.arabicQuote.trim() || data.quoteTranslation.trim());
   const hasWisdom = Boolean(
@@ -66,7 +67,6 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
         hasWisdom,
         imageCount: data.images?.length ?? 0,
         bodyFontSize: resolvedTypo.body.config.fontSize,
-        bookletTargetPages: data.bookletTargetPages,
       }),
     [
       blocks,
@@ -78,7 +78,6 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
       hasWisdom,
       data.images,
       resolvedTypo.body.config.fontSize,
-      data.bookletTargetPages,
     ]
   );
 
@@ -572,9 +571,6 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
             <span aria-hidden="true">·</span>
             <span className="font-medium text-slate-800">
               {totalPages} Halaman
-              {data.paperSize === 'a5' && data.bookletTargetPages
-                ? ` (Target ${data.bookletTargetPages})`
-                : ''}
             </span>
           </div>
 

@@ -20,6 +20,7 @@ function loadInitialBulletin(): BulletinData {
       delete sanitized.adSlots;
       delete sanitized.adOverflowBehavior;
       delete sanitized.adFallbackSlot;
+      delete sanitized.bookletTargetPages;
 
       return {
         ...SAMPLE_BULLETIN,

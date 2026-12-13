@@ -110,6 +110,10 @@ export async function exportBulletinToPdf(data: BulletinData): Promise<void> {
         undefined,
         'FAST'
       );
+
+      if ((i + 1) % 4 === 0) {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+      }
     }
 
     pdf.save(buildSafePdfFilename(data));

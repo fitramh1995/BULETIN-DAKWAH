@@ -106,7 +106,6 @@ export const SAMPLE_BULLETIN: BulletinData = {
   titleStyle: { ...DEFAULT_TITLE_STYLE },
   subtitleStyle: { ...DEFAULT_SUBTITLE_STYLE },
   bodyStyle: { ...DEFAULT_BODY_STYLE },
-  bookletTargetPages: null,
 
   bgEnabled: true,
   bgType: 'color',
@@ -164,7 +163,6 @@ export const EMPTY_BULLETIN: BulletinData = {
   titleStyle: { ...DEFAULT_TITLE_STYLE },
   subtitleStyle: { ...DEFAULT_SUBTITLE_STYLE },
   bodyStyle: { ...DEFAULT_BODY_STYLE },
-  bookletTargetPages: null,
 
   bgEnabled: false,
   bgType: 'color',

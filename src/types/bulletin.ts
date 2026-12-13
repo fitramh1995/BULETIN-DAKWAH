@@ -18,8 +18,6 @@ export interface SectionTypographyConfig {
   color: string; // '' = ikuti tema / bawaan, atau kode hex '#RRGGBB'
 }
 
-export type BookletPageTarget = 4 | 6 | 8;
-
 export type ImageFitMode = 'cover' | 'contain' | 'tile';
 
 export interface BulletinImageItem {
@@ -48,7 +46,6 @@ export interface BulletinData {
   titleStyle: SectionTypographyConfig;
   subtitleStyle: SectionTypographyConfig;
   bodyStyle: SectionTypographyConfig;
-  bookletTargetPages: BookletPageTarget | null;
 
   // Latar Belakang (Background) & Gambar
   bgEnabled: boolean;
