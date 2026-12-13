@@ -194,7 +194,7 @@ const TypographySectionCard: React.FC<TypographySectionCardProps> = ({
       {/* Ukuran Font */}
       <div>
         <span className="block text-[11px] font-medium text-slate-700 mb-1.5">Ukuran Font</span>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           {sizeOptions.map((option) => {
             const active = config.fontSize === option.id;
             return (
@@ -257,7 +257,7 @@ const TypographySectionCard: React.FC<TypographySectionCardProps> = ({
           })}
         </div>
 
-        <div className="flex items-center gap-2 pt-0.5">
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
           <label
             htmlFor={`${idPrefix}-color-picker`}
             className="text-[11px] text-slate-600 shrink-0"
@@ -571,7 +571,7 @@ export const IdentityTab: React.FC<IdentityTabProps> = ({ data, onChange }) => {
                   key={option.value}
                   type="button"
                   onClick={() => onChange('columns', option.value)}
-                  className={`flex flex-col items-start rounded-lg border p-2.5 text-left transition-colors cursor-pointer ${
+                  className={`flex min-w-0 flex-col items-start rounded-lg border p-2 text-left transition-colors cursor-pointer sm:p-2.5 ${
                     active
                       ? 'border-emerald-700 bg-emerald-50/70 text-slate-900'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'

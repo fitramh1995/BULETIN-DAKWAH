@@ -42,7 +42,12 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const page1ContentRef = useRef<HTMLDivElement | null>(null);
 
-  const [zoom, setZoom] = useState<number>(0.75);
+  const [zoom, setZoom] = useState<number>(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      return Number(Math.min(1, Math.max(0.35, (window.innerWidth - 28) / 794)).toFixed(2));
+    }
+    return 0.75;
+  });
   const [userAdjustedZoom, setUserAdjustedZoom] = useState(false);
   const [densityStatus, setDensityStatus] = useState<{
     isOverflowing: boolean;
@@ -136,16 +141,17 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
   const baseWidthPx = effectiveWidthMm * MM_TO_PX;
   const baseHeightPx = effectiveHeightMm * MM_TO_PX;
 
-  // Sesuaikan zoom otomatis agar pas di panel kanan tanpa scroll horizontal saat ukuran/orientasi berubah
+  // Sesuaikan zoom otomatis agar pas di panel kanan maupun layar Android tanpa terpotong
   useEffect(() => {
     if (userAdjustedZoom) return;
 
     const updateFitZoom = () => {
       const el = containerRef.current;
-      if (!el) return;
-      const availableWidth = el.clientWidth - 48;
+      if (!el || el.clientWidth === 0) return;
+      const horizontalPad = el.clientWidth < 640 ? 24 : 48;
+      const availableWidth = el.clientWidth - horizontalPad;
       if (availableWidth <= 0) return;
-      const ideal = Math.min(1, Math.max(0.38, availableWidth / baseWidthPx));
+      const ideal = Math.min(1, Math.max(0.34, availableWidth / baseWidthPx));
       setZoom(Number(ideal.toFixed(2)));
     };
 
@@ -197,6 +203,15 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
   const handleSelectZoom = (val: number) => {
     setUserAdjustedZoom(true);
     setZoom(val);
+  };
+
+  const handleFitScreen = () => {
+    setUserAdjustedZoom(false);
+    const el = containerRef.current;
+    if (!el || el.clientWidth === 0) return;
+    const horizontalPad = el.clientWidth < 640 ? 24 : 48;
+    const ideal = Math.min(1, Math.max(0.34, (el.clientWidth - horizontalPad) / baseWidthPx));
+    setZoom(Number(ideal.toFixed(2)));
   };
 
   const renderImagesList = () => {
@@ -681,7 +696,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
   return (
     <section
       ref={containerRef}
-      className="bulletin-preview-section flex flex-1 flex-col bg-[#E8EAEF] lg:h-[calc(100vh-61px)] lg:w-[55%]"
+      className="bulletin-preview-section flex flex-1 min-w-0 flex-col bg-[#E8EAEF] lg:h-[calc(100dvh-61px)] lg:w-[55%]"
     >
       {/* Pengaturan Dinamis Ukuran & Orientasi Kertas @page Saat Cetak serta Warna Drop Cap */}
       <style>{`
@@ -697,22 +712,20 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
       `}</style>
 
       {/* Toolbar Preview & Indikator Kepadatan */}
-      <div className="no-print border-b border-slate-200/80 bg-white/90 px-4 py-2.5 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 tabular-nums">
-            <span className="font-semibold text-slate-800">Pratinjau Kertas</span>
+      <div className="no-print border-b border-slate-200/80 bg-white/90 px-3 py-2.5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-slate-600 tabular-nums">
+            <span className="font-semibold text-slate-800">Pratinjau</span>
             <span aria-hidden="true">·</span>
             <span>
               {baseDims.label} {orientationLabel} ({Math.round(effectiveWidthMm)} ×{' '}
               {Math.round(effectiveHeightMm)} mm)
             </span>
             <span aria-hidden="true">·</span>
-            <span>Margin {data.marginMm} mm</span>
-            <span aria-hidden="true">·</span>
             <span>{data.columns} Kolom</span>
             <span aria-hidden="true">·</span>
             <span className="font-medium text-slate-800">
-              {totalPages} Halaman
+              {totalPages} Hal
             </span>
           </div>
 
@@ -721,7 +734,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
               type="button"
               onClick={() => handleZoomStep('out')}
               aria-label="Perkecil pratinjau"
-              className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+              className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 cursor-pointer"
             >
               <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -754,10 +767,20 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
               type="button"
               onClick={() => handleZoomStep('in')}
               aria-label="Perbesar pratinjau"
-              className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+              className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 cursor-pointer"
             >
               <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
+
+            {userAdjustedZoom && (
+              <button
+                type="button"
+                onClick={handleFitScreen}
+                className="min-h-[34px] rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800 active:bg-emerald-100 cursor-pointer"
+              >
+                Pas Layar
+              </button>
+            )}
           </div>
         </div>
 
@@ -804,9 +827,9 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
       {/* Kanvas Kertas Print-Ready (Mendukung 1 Halaman hingga Banyak Halaman) */}
       <div
         id="bulletin-print-viewport"
-        className="flex-1 overflow-auto px-4 py-6 sm:px-8 sm:py-8"
+        className="flex-1 overflow-auto touch-pan-x touch-pan-y px-3 py-4 sm:px-8 sm:py-8"
       >
-        <div id="bulletin-zoom-wrapper" className="flex flex-col items-center gap-8">
+        <div id="bulletin-zoom-wrapper" className="flex flex-col items-center gap-6 sm:gap-8">
           {articlePages.map((pageBlocks, pageIndex) => {
             const pageNumber = pageIndex + 1;
             const isFirstPage = pageIndex === 0;

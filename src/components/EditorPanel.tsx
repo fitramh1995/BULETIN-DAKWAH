@@ -15,10 +15,15 @@ interface EditorPanelProps {
   onChange: <K extends keyof BulletinData>(key: K, value: BulletinData[K]) => void;
 }
 
-const TABS: { id: EditorTabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'identity', label: 'Identitas & Layout', icon: LayoutTemplate },
-  { id: 'content', label: 'Isi Konten', icon: FileEdit },
-  { id: 'media', label: 'Background & Gambar', icon: ImageIcon },
+const TABS: {
+  id: EditorTabId;
+  label: string;
+  mobileLabel: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'identity', label: 'Identitas & Layout', mobileLabel: 'Layout & Kop', icon: LayoutTemplate },
+  { id: 'content', label: 'Isi Konten', mobileLabel: 'Isi Konten', icon: FileEdit },
+  { id: 'media', label: 'Background & Gambar', mobileLabel: 'Background', icon: ImageIcon },
 ];
 
 export const EditorPanel: React.FC<EditorPanelProps> = ({
@@ -29,9 +34,9 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
   onChange,
 }) => {
   return (
-    <aside className="no-print flex w-full flex-col border-b border-slate-200 bg-white lg:h-[calc(100vh-61px)] lg:w-[45%] lg:border-r lg:border-b-0">
+    <aside className="no-print flex w-full min-w-0 flex-col border-b border-slate-200 bg-white lg:h-[calc(100dvh-61px)] lg:w-[45%] lg:border-r lg:border-b-0">
       {/* Tab Navigasi */}
-      <div className="border-b border-slate-200 bg-slate-50/70 px-4 py-2.5 sm:px-5">
+      <div className="border-b border-slate-200 bg-slate-50/70 px-3 py-2 sm:px-5 sm:py-2.5">
         <div
           role="tablist"
           aria-label="Navigasi Editor Buletin"
@@ -47,14 +52,15 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onTabChange(tab.id)}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                className={`inline-flex min-h-[42px] flex-col items-center justify-center gap-0.5 rounded-md px-1.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer sm:min-h-[38px] sm:flex-row sm:gap-1.5 sm:px-2.5 sm:py-2 sm:text-xs ${
                   active
                     ? 'bg-white text-emerald-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{tab.label}</span>
+                <span className="sm:hidden leading-tight text-center">{tab.mobileLabel}</span>
+                <span className="hidden sm:inline truncate">{tab.label}</span>
               </button>
             );
           })}
@@ -62,7 +68,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
       </div>
 
       {/* Konten Tab dengan Scroll Independen */}
-      <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+      <div className="flex-1 overflow-y-auto overscroll-y-contain px-3.5 py-4 sm:px-6 sm:py-5">
         {activeTab === 'identity' && <IdentityTab data={data} onChange={onChange} />}
         {activeTab === 'content' && (
           <ContentTab data={data} wordCount={wordCount} onChange={onChange} />

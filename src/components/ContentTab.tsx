@@ -469,7 +469,7 @@ export const ContentTab: React.FC<ContentTabProps> = ({ data, wordCount, onChang
                     </div>
 
                     <div className="min-w-0 flex-1 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-slate-800">
                           Banner Sponsor #{index + 1}
                         </span>
@@ -480,7 +480,7 @@ export const ContentTab: React.FC<ContentTabProps> = ({ data, wordCount, onChang
                             onClick={() => handleMoveBanner(index, -1)}
                             title="Geser ke atas"
                             aria-label="Geser banner ke atas"
-                            className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-50 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                            className="rounded border border-slate-200 p-1.5 sm:p-1 text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                           >
                             <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -490,13 +490,13 @@ export const ContentTab: React.FC<ContentTabProps> = ({ data, wordCount, onChang
                             onClick={() => handleMoveBanner(index, 1)}
                             title="Geser ke bawah"
                             aria-label="Geser banner ke bawah"
-                            className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-50 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                            className="rounded border border-slate-200 p-1.5 sm:p-1 text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                           >
                             <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                           <label
                             title="Ganti gambar banner"
-                            className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                            className="rounded border border-slate-200 p-1.5 sm:p-1 text-slate-600 hover:bg-slate-50 active:bg-slate-100 cursor-pointer"
                           >
                             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                             <input
@@ -511,7 +511,7 @@ export const ContentTab: React.FC<ContentTabProps> = ({ data, wordCount, onChang
                             onClick={() => handleDeleteBanner(banner.id)}
                             title="Hapus banner"
                             aria-label="Hapus banner"
-                            className="rounded border border-rose-200 p-1 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            className="rounded border border-rose-200 p-1.5 sm:p-1 text-rose-600 hover:bg-rose-50 active:bg-rose-100 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>

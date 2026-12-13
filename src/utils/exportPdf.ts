@@ -28,12 +28,13 @@ function buildSafePdfFilename(data: BulletinData): string {
 async function captureSheetCanvas(
   sheet: HTMLElement,
   widthPx: number,
-  heightPx: number
+  heightPx: number,
+  pixelRatio: number
 ): Promise<HTMLCanvasElement> {
   const commonOptions = {
     width: widthPx,
     height: heightPx,
-    pixelRatio: 2,
+    pixelRatio,
     backgroundColor: '#ffffff',
     cacheBust: false,
     imagePlaceholder: TRANSPARENT_PIXEL,
@@ -88,13 +89,22 @@ export async function exportBulletinToPdf(data: BulletinData): Promise<void> {
       compress: true,
     });
 
+    const isMobileDevice = typeof window !== 'undefined' && window.innerWidth < 1024;
+    const targetPixelRatio =
+      isMobileDevice && sheets.length > 6 ? 1.5 : sheets.length > 15 ? 1.5 : 2;
+
     for (let i = 0; i < sheets.length; i++) {
       const sheet = sheets[i];
       const sheetWidthPx = sheet.offsetWidth > 0 ? sheet.offsetWidth : fallbackWidthPx;
       const sheetHeightPx = sheet.offsetHeight > 0 ? sheet.offsetHeight : fallbackHeightPx;
 
-      const canvas = await captureSheetCanvas(sheet, sheetWidthPx, sheetHeightPx);
-      const imageDataUrl = canvas.toDataURL('image/jpeg', 0.95);
+      const canvas = await captureSheetCanvas(
+        sheet,
+        sheetWidthPx,
+        sheetHeightPx,
+        targetPixelRatio
+      );
+      const imageDataUrl = canvas.toDataURL('image/jpeg', 0.94);
 
       if (i > 0) {
         pdf.addPage([effectiveWidthMm, effectiveHeightMm], isLandscape ? 'landscape' : 'portrait');
@@ -111,7 +121,11 @@ export async function exportBulletinToPdf(data: BulletinData): Promise<void> {
         'FAST'
       );
 
-      if ((i + 1) % 4 === 0) {
+      // Bebaskan memori kanvas segera agar perangkat Android RAM terbatas tetap lancar
+      canvas.width = 0;
+      canvas.height = 0;
+
+      if ((i + 1) % 3 === 0) {
         await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
       }
     }

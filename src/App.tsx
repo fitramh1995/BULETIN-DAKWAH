@@ -128,6 +128,7 @@ export default function App() {
     try {
       if (mobilePane !== 'preview' && window.innerWidth < 1024) {
         setMobilePane('preview');
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 200));
         await new Promise<void>((resolve) =>
           window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()))
         );
@@ -159,7 +160,7 @@ export default function App() {
   }, [bulletinData]);
 
   return (
-    <div className="min-h-screen bg-[#F4F5F7] text-slate-900 flex flex-col">
+    <div className="min-h-[100dvh] bg-[#F4F5F7] text-slate-900 flex flex-col">
       <TopToolbar
         lastSavedText={lastSavedText}
         justSaved={justSaved}
@@ -178,20 +179,20 @@ export default function App() {
           <button
             type="button"
             onClick={() => setExportError(null)}
-            className="font-semibold text-rose-900 underline cursor-pointer"
+            className="font-semibold text-rose-900 underline cursor-pointer shrink-0"
           >
             Tutup
           </button>
         </div>
       )}
 
-      {/* Pengalih Panel khusus Mobile / Tablet */}
-      <div className="no-print flex border-b border-slate-200 bg-white px-4 py-2 lg:hidden">
+      {/* Pengalih Panel khusus Android / Mobile / Tablet */}
+      <div className="no-print sticky top-[57px] z-20 flex border-b border-slate-200 bg-white px-3 py-2 sm:px-4 lg:hidden">
         <div className="grid w-full grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
           <button
             type="button"
             onClick={() => setMobilePane('editor')}
-            className={`rounded-md py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`min-h-[38px] rounded-md py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               mobilePane === 'editor'
                 ? 'bg-white text-emerald-900 shadow-xs'
                 : 'text-slate-600'
@@ -202,7 +203,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setMobilePane('preview')}
-            className={`rounded-md py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`min-h-[38px] rounded-md py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               mobilePane === 'preview'
                 ? 'bg-white text-emerald-900 shadow-xs'
                 : 'text-slate-600'
@@ -214,7 +215,7 @@ export default function App() {
       </div>
 
       {/* Split-Screen Workspace: 45% Editor Kiri / 55% Preview Kanan */}
-      <main className="flex flex-1 flex-col lg:flex-row">
+      <main className="flex flex-1 flex-col pb-20 lg:flex-row lg:pb-0">
         <div
           className={`${
             mobilePane === 'editor' ? 'block' : 'hidden'
