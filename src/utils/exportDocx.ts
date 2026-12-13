@@ -313,7 +313,7 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
   if (data.authorName.trim()) {
     children.push(
       new Paragraph({
-        spacing: { after: 220 },
+        spacing: { after: 180 },
         border: {
           bottom: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
         },
@@ -330,7 +330,78 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
     );
   }
 
-  // 6. Isi Artikel Utama beserta subjudul ##
+  // 6. Kotak Dalil Utama (di bawah Nama Penulis jika diisi)
+  if (data.arabicQuote.trim() || data.quoteTranslation.trim()) {
+    if (data.arabicQuote.trim()) {
+      children.push(
+        new Paragraph({
+          bidirectional: true,
+          alignment: AlignmentType.RIGHT,
+          spacing: { before: 120, after: 80, line: 340 },
+          shading: {
+            type: ShadingType.CLEAR,
+            color: 'auto',
+            fill: accentBg,
+          },
+          children: [
+            new TextRun({
+              text: data.arabicQuote.trim(),
+              font: 'Amiri',
+              size: 28,
+              color: primaryColor,
+              rightToLeft: true,
+            }),
+          ],
+        })
+      );
+    }
+
+    if (data.quoteTranslation.trim()) {
+      children.push(
+        new Paragraph({
+          spacing: { before: data.arabicQuote.trim() ? 0 : 120, after: 60 },
+          shading: {
+            type: ShadingType.CLEAR,
+            color: 'auto',
+            fill: accentBg,
+          },
+          children: [
+            new TextRun({
+              text: `"${data.quoteTranslation.trim()}"`,
+              font: bodyFont,
+              size: wisdomSizeHalfPt,
+              italics: true,
+              color: bodyColorHex,
+            }),
+          ],
+        })
+      );
+    }
+
+    if (data.quoteSource.trim()) {
+      children.push(
+        new Paragraph({
+          spacing: { after: 160 },
+          shading: {
+            type: ShadingType.CLEAR,
+            color: 'auto',
+            fill: accentBg,
+          },
+          children: [
+            new TextRun({
+              text: `— ${data.quoteSource.trim()}`,
+              font: bodyFont,
+              size: 19,
+              bold: true,
+              color: subtleColor,
+            }),
+          ],
+        })
+      );
+    }
+  }
+
+  // 7. Isi Artikel Utama beserta subjudul ##
   for (const block of blocks) {
     if (block.type === 'heading') {
       children.push(
@@ -360,77 +431,6 @@ export async function exportBulletinToDocx(data: BulletinData): Promise<void> {
               font: bodyFont,
               size: bodySizeHalfPt,
               color: bodyColorHex,
-            }),
-          ],
-        })
-      );
-    }
-  }
-
-  // 7. Kotak Dalil Utama (jika diisi)
-  if (data.arabicQuote.trim() || data.quoteTranslation.trim()) {
-    if (data.arabicQuote.trim()) {
-      children.push(
-        new Paragraph({
-          bidirectional: true,
-          alignment: AlignmentType.RIGHT,
-          spacing: { before: 200, after: 80, line: 340 },
-          shading: {
-            type: ShadingType.CLEAR,
-            color: 'auto',
-            fill: accentBg,
-          },
-          children: [
-            new TextRun({
-              text: data.arabicQuote.trim(),
-              font: 'Amiri',
-              size: 28,
-              color: primaryColor,
-              rightToLeft: true,
-            }),
-          ],
-        })
-      );
-    }
-
-    if (data.quoteTranslation.trim()) {
-      children.push(
-        new Paragraph({
-          spacing: { before: data.arabicQuote.trim() ? 0 : 180, after: 60 },
-          shading: {
-            type: ShadingType.CLEAR,
-            color: 'auto',
-            fill: accentBg,
-          },
-          children: [
-            new TextRun({
-              text: `"${data.quoteTranslation.trim()}"`,
-              font: bodyFont,
-              size: wisdomSizeHalfPt,
-              italics: true,
-              color: bodyColorHex,
-            }),
-          ],
-        })
-      );
-    }
-
-    if (data.quoteSource.trim()) {
-      children.push(
-        new Paragraph({
-          spacing: { after: 200 },
-          shading: {
-            type: ShadingType.CLEAR,
-            color: 'auto',
-            fill: accentBg,
-          },
-          children: [
-            new TextRun({
-              text: `— ${data.quoteSource.trim()}`,
-              font: bodyFont,
-              size: 19,
-              bold: true,
-              color: subtleColor,
             }),
           ],
         })

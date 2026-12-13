@@ -483,6 +483,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
         className="mt-2 h-px w-full opacity-35"
         style={{ backgroundColor: palette.headerBorder }}
       />
+      {renderDalilBox(compactMode)}
     </div>
   );
 
@@ -832,7 +833,6 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
                     {renderMasthead(isCompactPaper)}
                     {renderArticleHeadline(isCompactPaper)}
                     {renderImagesList()}
-                    {isMultiPage && renderDalilBox(isCompactPaper)}
                   </>
                 ) : (
                   <div
@@ -859,7 +859,6 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
                   {renderArticleBlocks(pageBlocks, isFirstPage, isCompactPaper)}
                 </div>
 
-                {!isMultiPage && renderDalilBox(isCompactPaper)}
                 {isLastArticlePage && renderWisdomBox(isCompactPaper)}
 
                 <div className="mt-auto pt-2 shrink-0">
