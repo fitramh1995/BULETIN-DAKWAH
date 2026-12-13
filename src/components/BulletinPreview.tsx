@@ -827,7 +827,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
       {/* Kanvas Kertas Print-Ready (Mendukung 1 Halaman hingga Banyak Halaman) */}
       <div
         id="bulletin-print-viewport"
-        className="flex-1 overflow-auto touch-pan-x touch-pan-y px-3 py-4 sm:px-8 sm:py-8"
+        className="overflow-x-auto touch-pan-x touch-pan-y px-3 py-4 sm:px-8 sm:py-8 lg:flex-1 lg:overflow-auto"
       >
         <div id="bulletin-zoom-wrapper" className="flex flex-col items-center gap-6 sm:gap-8">
           {articlePages.map((pageBlocks, pageIndex) => {

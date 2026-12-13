@@ -160,7 +160,7 @@ export default function App() {
   }, [bulletinData]);
 
   return (
-    <div className="min-h-[100dvh] bg-[#F4F5F7] text-slate-900 flex flex-col">
+    <div className="min-h-[100dvh] overflow-x-clip bg-[#F4F5F7] text-slate-900 flex flex-col">
       <TopToolbar
         lastSavedText={lastSavedText}
         justSaved={justSaved}
@@ -187,7 +187,7 @@ export default function App() {
       )}
 
       {/* Pengalih Panel khusus Android / Mobile / Tablet */}
-      <div className="no-print sticky top-[57px] z-20 flex border-b border-slate-200 bg-white px-3 py-2 sm:px-4 lg:hidden">
+      <div className="no-print flex border-b border-slate-200 bg-white px-3 py-2 sm:px-4 lg:hidden">
         <div className="grid w-full grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
           <button
             type="button"
@@ -215,7 +215,7 @@ export default function App() {
       </div>
 
       {/* Split-Screen Workspace: 45% Editor Kiri / 55% Preview Kanan */}
-      <main className="flex flex-1 flex-col pb-20 lg:flex-row lg:pb-0">
+      <main className="flex flex-1 flex-col pb-24 lg:flex-row lg:pb-0">
         <div
           className={`${
             mobilePane === 'editor' ? 'block' : 'hidden'

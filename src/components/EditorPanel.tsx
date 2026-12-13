@@ -67,8 +67,8 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
         </div>
       </div>
 
-      {/* Konten Tab dengan Scroll Independen */}
-      <div className="flex-1 overflow-y-auto overscroll-y-contain px-3.5 py-4 sm:px-6 sm:py-5">
+      {/* Konten Tab: mengalir alami di HP agar scroll halaman lancar, scroll independen di desktop */}
+      <div className="px-3.5 py-4 sm:px-6 sm:py-5 lg:flex-1 lg:overflow-y-auto lg:overscroll-y-contain">
         {activeTab === 'identity' && <IdentityTab data={data} onChange={onChange} />}
         {activeTab === 'content' && (
           <ContentTab data={data} wordCount={wordCount} onChange={onChange} />
