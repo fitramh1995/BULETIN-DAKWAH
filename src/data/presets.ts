@@ -116,6 +116,10 @@ export const SAMPLE_BULLETIN: BulletinData = {
 
   images: [],
 
+  sponsorBanners: [],
+  sponsorPlacement: 'last-page',
+  sponsorSectionTitle: 'Space Sponsor & Produk Pilihan',
+
   articleTitle: 'Keutamaan Sedekah Subuh dan Rahasia Keberkahan Harta',
   articleSubtitle:
     'Mengawali pagi dengan berbagi bukan hanya mengundang doa malaikat, tetapi juga menenangkan jiwa sebelum kesibukan dunia dimulai.',
@@ -172,6 +176,10 @@ export const EMPTY_BULLETIN: BulletinData = {
   bgFit: 'cover',
 
   images: [],
+
+  sponsorBanners: [],
+  sponsorPlacement: 'last-page',
+  sponsorSectionTitle: 'Space Sponsor & Produk Pilihan',
 
   articleTitle: '',
   articleSubtitle: '',

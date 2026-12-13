@@ -20,6 +20,20 @@ export interface SectionTypographyConfig {
 
 export type ImageFitMode = 'cover' | 'contain' | 'tile';
 
+export type SponsorBannerSize = 'compact' | 'standard' | 'large';
+
+export type SponsorBannerPlacement = 'last-page' | 'each-page-bottom';
+
+export interface SponsorBannerItem {
+  id: string;
+  imageUrl: string;
+  title: string;
+  size: SponsorBannerSize;
+  widthPercent: 50 | 100;
+  naturalWidth?: number;
+  naturalHeight?: number;
+}
+
 export interface BulletinImageItem {
   id: string;
   url: string;
@@ -57,6 +71,11 @@ export interface BulletinData {
 
   // Koleksi Gambar Ilustrasi di Buletin
   images: BulletinImageItem[];
+
+  // Space Iklan / Banner Sponsor Produk
+  sponsorBanners: SponsorBannerItem[];
+  sponsorPlacement: SponsorBannerPlacement;
+  sponsorSectionTitle: string;
 
   // Isi Konten Buletin
   articleTitle: string;

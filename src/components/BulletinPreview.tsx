@@ -7,6 +7,12 @@ import {
   paginateBulletinBlocks,
   parseArticleBlocks,
 } from '../utils/articleParser';
+import {
+  SponsorBannerRow,
+  chunkSponsorRowsForPages,
+  estimateSponsorSectionRatio,
+  groupSponsorBannersIntoRows,
+} from '../utils/sponsorLayout';
 import { resolveBulletinTypography } from '../utils/typography';
 
 interface BulletinPreviewProps {
@@ -56,7 +62,32 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
 
   const resolvedTypo = useMemo(() => resolveBulletinTypography(data), [data]);
 
-  const pages = useMemo(
+  const sponsorBanners = data.sponsorBanners ?? [];
+  const hasSponsorTitle = Boolean(data.sponsorSectionTitle?.trim());
+  const sponsorRows = useMemo(
+    () => groupSponsorBannersIntoRows(sponsorBanners),
+    [sponsorBanners]
+  );
+  const totalSponsorRatio = useMemo(
+    () => estimateSponsorSectionRatio(sponsorRows, data.paperSize, hasSponsorTitle),
+    [sponsorRows, data.paperSize, hasSponsorTitle]
+  );
+
+  const inlineSponsorThreshold = data.paperSize === 'a5' ? 0.36 : 0.44;
+  const shouldUseDedicatedSponsorPages =
+    data.sponsorPlacement === 'last-page' &&
+    sponsorRows.length > 0 &&
+    totalSponsorRatio > inlineSponsorThreshold;
+
+  const dedicatedSponsorPages = useMemo(
+    () =>
+      shouldUseDedicatedSponsorPages
+        ? chunkSponsorRowsForPages(sponsorRows, data.paperSize, hasSponsorTitle)
+        : [],
+    [shouldUseDedicatedSponsorPages, sponsorRows, data.paperSize, hasSponsorTitle]
+  );
+
+  const articlePages = useMemo(
     () =>
       paginateBulletinBlocks(blocks, {
         paperSize: data.paperSize,
@@ -67,6 +98,16 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
         hasWisdom,
         imageCount: data.images?.length ?? 0,
         bodyFontSize: resolvedTypo.body.config.fontSize,
+        lastPageReservedRatio:
+          data.sponsorPlacement === 'last-page' &&
+          sponsorRows.length > 0 &&
+          !shouldUseDedicatedSponsorPages
+            ? totalSponsorRatio
+            : 0,
+        eachPageReservedRatio:
+          data.sponsorPlacement === 'each-page-bottom' && sponsorRows.length > 0
+            ? Math.min(0.4, totalSponsorRatio)
+            : 0,
       }),
     [
       blocks,
@@ -78,10 +119,14 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
       hasWisdom,
       data.images,
       resolvedTypo.body.config.fontSize,
+      data.sponsorPlacement,
+      sponsorRows.length,
+      shouldUseDedicatedSponsorPages,
+      totalSponsorRatio,
     ]
   );
 
-  const totalPages = pages.length;
+  const totalPages = articlePages.length + dedicatedSponsorPages.length;
   const isMultiPage = totalPages > 1;
 
   const baseDims = PAPER_DIMENSIONS[data.paperSize];
@@ -441,6 +486,102 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
     </div>
   );
 
+  const getSponsorBannerHeightClass = (
+    size: 'compact' | 'standard' | 'large',
+    compactPaper: boolean,
+    dedicatedFullPage: boolean
+  ): string => {
+    if (dedicatedFullPage) {
+      if (size === 'compact') return compactPaper ? 'h-[24mm]' : 'h-[32mm]';
+      if (size === 'large') return compactPaper ? 'h-[42mm]' : 'h-[58mm]';
+      return compactPaper ? 'h-[32mm]' : 'h-[44mm]';
+    }
+    if (size === 'compact') return compactPaper ? 'h-[15mm]' : 'h-[20mm]';
+    if (size === 'large') return compactPaper ? 'h-[28mm]' : 'h-[38mm]';
+    return compactPaper ? 'h-[21mm]' : 'h-[29mm]';
+  };
+
+  const renderSponsorRows = (
+    rows: SponsorBannerRow[],
+    compactPaper: boolean,
+    showSectionTitle: boolean,
+    dedicatedFullPage: boolean
+  ) => {
+    if (rows.length === 0) return null;
+
+    return (
+      <div
+        className={`break-inside-avoid rounded-md border ${
+          compactPaper ? 'px-2.5 py-2 mt-2' : 'px-3 py-2.5 mt-2.5'
+        }`}
+        style={{
+          borderColor: palette.accentBorder,
+          backgroundColor: '#FFFFFF',
+        }}
+      >
+        {showSectionTitle && data.sponsorSectionTitle?.trim() && (
+          <div className="mb-2 flex items-center justify-between gap-2 border-b pb-1" style={{ borderColor: palette.columnRuleColor }}>
+            <span
+              className="text-[7.5pt] font-bold uppercase tracking-wider"
+              style={{ color: palette.subtleText }}
+            >
+              {data.sponsorSectionTitle.trim()}
+            </span>
+          </div>
+        )}
+
+        <div className={compactPaper ? 'space-y-1.5' : 'space-y-2'}>
+          {rows.map((row, rowIdx) => {
+            const isTwoCol = row.items.length === 2;
+            return (
+              <div
+                key={`sponsor-row-${rowIdx}`}
+                className={
+                  isTwoCol
+                    ? `grid grid-cols-2 ${compactPaper ? 'gap-2' : 'gap-2.5'}`
+                    : 'flex justify-center'
+                }
+              >
+                {row.items.map((banner) => {
+                  const singleHalfWidth = !isTwoCol && banner.widthPercent === 50;
+                  const heightClass = getSponsorBannerHeightClass(
+                    banner.size,
+                    compactPaper,
+                    dedicatedFullPage
+                  );
+                  return (
+                    <div
+                      key={banner.id}
+                      className={`${
+                        singleHalfWidth ? 'w-1/2' : 'w-full'
+                      } overflow-hidden rounded border border-slate-200 bg-slate-50/60`}
+                    >
+                      <div className={`flex w-full items-center justify-center bg-white p-1 ${heightClass}`}>
+                        <img
+                          src={banner.imageUrl}
+                          alt={banner.title || 'Banner Sponsor Produk'}
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
+                      {banner.title.trim() && (
+                        <p
+                          className="truncate border-t border-slate-100 bg-slate-50 px-2 py-0.5 text-center font-medium text-slate-700"
+                          style={{ fontSize: compactPaper ? '6.8pt' : '7.4pt' }}
+                        >
+                          {banner.title.trim()}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   const renderFooter = (paletteObj: ThemePalette, pageLabel?: string) => (
     <footer className="pt-2 border-t-2" style={{ borderColor: paletteObj.headerBorder }}>
       <div
@@ -665,12 +806,22 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
         className="flex-1 overflow-auto px-4 py-6 sm:px-8 sm:py-8"
       >
         <div id="bulletin-zoom-wrapper" className="flex flex-col items-center gap-8">
-          {pages.map((pageBlocks, pageIndex) => {
+          {articlePages.map((pageBlocks, pageIndex) => {
             const pageNumber = pageIndex + 1;
             const isFirstPage = pageIndex === 0;
-            const isLastPage = pageIndex === totalPages - 1;
+            const isLastArticlePage = pageIndex === articlePages.length - 1;
+            const isAbsoluteLastPage = pageIndex === totalPages - 1;
             const effectiveColumns =
               isFirstPage && data.paperSize === 'a5' && data.columns === 3 ? 2 : data.columns;
+
+            const showInlineLastPageSponsors =
+              data.sponsorPlacement === 'last-page' &&
+              isLastArticlePage &&
+              !shouldUseDedicatedSponsorPages &&
+              sponsorRows.length > 0;
+
+            const showEachPageBottomSponsors =
+              data.sponsorPlacement === 'each-page-bottom' && sponsorRows.length > 0;
 
             return renderPageSheet(
               pageNumber,
@@ -709,17 +860,66 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
                 </div>
 
                 {!isMultiPage && renderDalilBox(isCompactPaper)}
-                {isLastPage && renderWisdomBox(isCompactPaper)}
+                {isLastArticlePage && renderWisdomBox(isCompactPaper)}
 
                 <div className="mt-auto pt-2 shrink-0">
-                  {isLastPage ? (
+                  {showInlineLastPageSponsors &&
+                    renderSponsorRows(sponsorRows, isCompactPaper, true, false)}
+                  {showEachPageBottomSponsors &&
+                    renderSponsorRows(sponsorRows, isCompactPaper, isFirstPage, false)}
+
+                  {isAbsoluteLastPage ? (
                     renderFooter(
                       palette,
                       isMultiPage ? `Halaman ${pageNumber} / ${totalPages}` : undefined
                     )
                   ) : (
                     <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[7.5pt] italic text-slate-500">
-                      <span>Bersambung ke halaman berikutnya</span>
+                      <span>
+                        {isLastArticlePage && dedicatedSponsorPages.length > 0
+                          ? 'Bersambung ke Halaman Sponsor & Produk'
+                          : 'Bersambung ke halaman berikutnya'}
+                      </span>
+                      <span className="not-italic font-medium tabular-nums">
+                        Halaman {pageNumber} / {totalPages}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          {dedicatedSponsorPages.map((sponsorPageRows, sIdx) => {
+            const pageNumber = articlePages.length + sIdx + 1;
+            const isAbsoluteLastPage = pageIndexIsLast(pageNumber, totalPages);
+
+            return renderPageSheet(
+              pageNumber,
+              undefined,
+              <div className={`flex min-h-full flex-col ${bodyFontClass} text-slate-800`}>
+                <div
+                  className="mb-3 flex items-center justify-between border-b pb-1.5 text-[7.8pt] font-medium text-slate-500 tabular-nums"
+                  style={{ borderColor: palette.headerBorder }}
+                >
+                  <span className="font-semibold" style={{ color: palette.primaryText }}>
+                    {data.bulletinName}
+                  </span>
+                  <span>
+                    {data.editionNumber} · {data.gregorianDate}
+                  </span>
+                </div>
+
+                <div className="flex-1">
+                  {renderSponsorRows(sponsorPageRows, isCompactPaper, sIdx === 0, true)}
+                </div>
+
+                <div className="mt-auto pt-2 shrink-0">
+                  {isAbsoluteLastPage ? (
+                    renderFooter(palette, `Halaman ${pageNumber} / ${totalPages}`)
+                  ) : (
+                    <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[7.5pt] italic text-slate-500">
+                      <span>Bersambung ke halaman sponsor berikutnya</span>
                       <span className="not-italic font-medium tabular-nums">
                         Halaman {pageNumber} / {totalPages}
                       </span>
@@ -734,3 +934,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({ data }) => {
     </section>
   );
 };
+
+function pageIndexIsLast(pageNumber: number, totalPages: number): boolean {
+  return pageNumber === totalPages;
+}

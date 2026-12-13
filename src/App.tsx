@@ -25,6 +25,13 @@ function loadInitialBulletin(): BulletinData {
       return {
         ...SAMPLE_BULLETIN,
         ...(sanitized as Partial<BulletinData>),
+        sponsorBanners: Array.isArray(parsed.sponsorBanners) ? parsed.sponsorBanners : [],
+        sponsorPlacement:
+          parsed.sponsorPlacement === 'each-page-bottom' ? 'each-page-bottom' : 'last-page',
+        sponsorSectionTitle:
+          typeof parsed.sponsorSectionTitle === 'string'
+            ? parsed.sponsorSectionTitle
+            : SAMPLE_BULLETIN.sponsorSectionTitle,
         titleStyle: {
           ...SAMPLE_BULLETIN.titleStyle,
           ...(legacySans ? { fontFamily: 'clean-sans' } : {}),
@@ -77,7 +84,7 @@ export default function App() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(bulletinData));
         setLastSavedText(formatCurrentTime());
       } catch {
-        // Abaikan kegagalan kuota localStorage
+        setLastSavedText('Memori browser penuh — kurangi gambar/banner agar tersimpan');
       }
     }, 350);
 
@@ -101,7 +108,7 @@ export default function App() {
       setJustSaved(true);
       window.setTimeout(() => setJustSaved(false), 2000);
     } catch {
-      // Abaikan jika localStorage diblokir
+      setLastSavedText('Memori browser penuh — kurangi ukuran banner iklan');
     }
   }, [bulletinData]);
 

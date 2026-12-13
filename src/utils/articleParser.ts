@@ -103,6 +103,8 @@ export interface PaginateOptions {
   hasWisdom: boolean;
   imageCount: number;
   bodyFontSize?: TypographySize;
+  lastPageReservedRatio?: number;
+  eachPageReservedRatio?: number;
 }
 
 /**
@@ -143,6 +145,8 @@ export function paginateBulletinBlocks(
   const mastheadOverheadRatio = options.paperSize === 'a5' ? 0.36 : 0.27;
   const imageOverheadRatio = Math.min(0.45, options.imageCount * 0.22);
   const dalilOverheadRatio = options.hasDalil ? (options.paperSize === 'a5' ? 0.2 : 0.14) : 0;
+  const eachPageReserved = Math.min(0.42, Math.max(0, options.eachPageReservedRatio ?? 0));
+  const lastPageReserved = Math.min(0.5, Math.max(0, options.lastPageReservedRatio ?? 0));
 
   // Hitung perkiraan total teks untuk mengetahui apakah ini edisi 1 halaman atau multi-halaman
   const totalChars = blocks.reduce(
@@ -150,16 +154,17 @@ export function paginateBulletinBlocks(
     0
   );
   const singlePageBudget = Math.max(
-    360,
+    220,
     Math.round(
       fullPageCharCapacity *
         Math.max(
-          0.2,
+          0.14,
           1 -
             mastheadOverheadRatio -
             imageOverheadRatio -
             dalilOverheadRatio -
             (options.hasWisdom ? 0.12 : 0) -
+            Math.max(eachPageReserved, lastPageReserved) -
             0.1
         )
     )
@@ -173,14 +178,14 @@ export function paginateBulletinBlocks(
   const getCapacityForPage = (pageNumber: number): number => {
     if (pageNumber === 1) {
       const p1Ratio = Math.max(
-        0.18,
-        1 - mastheadOverheadRatio - imageOverheadRatio - dalilOverheadRatio
+        0.16,
+        1 - mastheadOverheadRatio - imageOverheadRatio - dalilOverheadRatio - eachPageReserved
       );
-      return Math.max(300, Math.round(fullPageCharCapacity * p1Ratio));
+      return Math.max(240, Math.round(fullPageCharCapacity * p1Ratio));
     }
 
-    const baseSubsequent = 0.87;
-    return Math.max(420, Math.round(fullPageCharCapacity * baseSubsequent));
+    const baseSubsequent = Math.max(0.25, 0.87 - eachPageReserved);
+    return Math.max(280, Math.round(fullPageCharCapacity * baseSubsequent));
   };
 
   const maxSingleParaChars = Math.max(420, Math.round(getCapacityForPage(2) * 0.72));
@@ -241,19 +246,59 @@ export function paginateBulletinBlocks(
     return pages;
   };
 
-  const pages = paginateWithFactor(1);
+  let finalPages = paginateWithFactor(1);
 
   // Pada mode A5 Booklet minimal 2 halaman bila naskah memiliki > 1 blok
   if (
     options.paperSize === 'a5' &&
-    pages.length === 1 &&
+    finalPages.length === 1 &&
     normalizedBlocks.length > 1
   ) {
     const split = splitBlocksForA5Booklet(normalizedBlocks);
-    return [split.page1Blocks, split.page2Blocks];
+    finalPages = [split.page1Blocks, split.page2Blocks];
   }
 
-  return pages.length > 0 ? pages : [[]];
+  // Sisakan ruang di halaman terakhir bila banner sponsor digabung dengan halaman teks terakhir
+  if (lastPageReserved > 0 && finalPages.length > 0 && finalPages.length < 300) {
+    const lastIdx = finalPages.length - 1;
+    const lastPage = finalPages[lastIdx];
+    const lastPageNumber = finalPages.length;
+    const wisdomReserve = options.hasWisdom ? 0.11 : 0;
+    const baseLastRatio =
+      lastPageNumber === 1
+        ? 1 - mastheadOverheadRatio - imageOverheadRatio - dalilOverheadRatio
+        : 0.87;
+    const allowedLastRatio = Math.max(
+      0.14,
+      baseLastRatio - eachPageReserved - wisdomReserve - lastPageReserved
+    );
+    const allowedLastChars = Math.max(160, Math.round(fullPageCharCapacity * allowedLastRatio));
+
+    const getBlockCost = (b: ArticleBlock) => b.text.length + (b.type === 'heading' ? 85 : 55);
+    let lastPageCost = lastPage.reduce((sum, b) => sum + getBlockCost(b), 0);
+
+    if (lastPageCost > allowedLastChars && lastPage.length > 1) {
+      let cutIndex = lastPage.length;
+      while (cutIndex > 1 && lastPageCost > allowedLastChars) {
+        cutIndex -= 1;
+        lastPageCost -= getBlockCost(lastPage[cutIndex]);
+      }
+      // Jangan tinggalkan sub-judul sendirian di dasar halaman sebelumnya
+      while (cutIndex > 1 && lastPage[cutIndex - 1]?.type === 'heading') {
+        cutIndex -= 1;
+      }
+
+      if (cutIndex < lastPage.length && cutIndex >= 1) {
+        finalPages = [
+          ...finalPages.slice(0, lastIdx),
+          lastPage.slice(0, cutIndex),
+          lastPage.slice(cutIndex),
+        ];
+      }
+    }
+  }
+
+  return finalPages.length > 0 ? finalPages : [[]];
 }
 
 export function splitBlocksForA5Booklet(blocks: ArticleBlock[]): {
